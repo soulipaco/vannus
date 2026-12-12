@@ -1,0 +1,12 @@
+# Observed metric contracts (DESIGN §7.8). Each join becomes one JOINS_WITH edge
+# whose source is "from"; each measure becomes a MEASURES edge from the metric to the column.
+metrics:
+  - {name: order_value,       rev: initial, grain: order, measure: sales.orders.amount}
+  - {name: line_count,        rev: initial, grain: line}
+  - {name: order_count,       rev: initial, grain: order}
+  - {name: revenue_by_region, rev: initial, grain: order, measure: sales.orders.amount}
+  - {name: customer_count,    rev: initial, grain: customer}
+joins:
+  - {from: sales.orders, to: sales.order_lines, "on": [order_id]}
+  - {from: sales.orders, to: sales.customers,    "on": [customer_id]}
+  - {from: sales.orders, to: sales.customers_v1, "on": [customer_id]}

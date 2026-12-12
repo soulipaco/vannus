@@ -1,0 +1,24 @@
+[project]
+name = "vannus"
+version = "0.1.0"
+description = "A self-improving knowledge layer on top of governed coding-agent usage (phase 1a: model-free loop on a synthetic estate)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb",
+    "pyyaml",
+    "mcp",
+]
+
+[project.scripts]
+vannus = "vannus.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.10"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

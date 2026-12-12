@@ -1,0 +1,21 @@
+# Example configuration (DESIGN §7.2). Copy to vannus.toml (git-ignored) or point
+# VANNUS_CONFIG at it. Every key is optional; the values shown are the defaults.
+# No secrets belong here: pseudonym_key_env names an environment variable.
+
+catalog = "ai_hub"            # env VANNUS_CATALOG overrides; ^[A-Za-z_][A-Za-z0-9_]{0,63}$
+estate_catalog = "estate"     # alias of the synthetic estate
+backend = "duckdb"            # duckdb (databricks is phase 2)
+data_dir = ".vannus"          # DuckDB files, knowledge repository, estate repository
+harvest_level = 1             # phase 1 accepts only 1
+usage_source = "fixture"      # fixture | client_output | unity_gateway | legacy_serving
+lineage_source = "sql_parse"  # sql_parse | system_tables
+server_host = "local"         # local | app | uc_functions | external
+publish_targets = []          # later: uc_comments, uc_tags, uc_pages, metric_views
+reviewer = "cli"              # cli | auto_after_gates (1b, emulated) | pull_request
+note_preview = "client_prompt"  # client_prompt | none
+pseudonym_key_env = "VANNUS_PSEUDONYM_KEY"   # name of the variable, never the key
+support_min_work_refs = 2
+gap_score_threshold = 0.5
+response_token_cap = 2000
+retention_usage_days = 90
+retention_content_hours = 24

@@ -2,7 +2,7 @@
 
 Vannus turns governed coding-agent usage on Databricks into a self-improving knowledge layer: it collects a team's artefacts into a typed graph, serves it to agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved facts. The name is the Roman winnowing fan, which separates grain from chaff.
 
-**Maturity: design.** Nothing is built yet. Phase 1a (a model-free contract test of the loop on a synthetic estate) is next.
+**Maturity: prototype, phase 1a.** The model-free loop runs locally on a synthetic estate; the planner, the reviewer and the estate are emulated (see the README's maturity table).
 
 ## Who writes where
 
@@ -22,3 +22,10 @@ The contract test treats the package as a black box, through the public interfac
 3. **No secrets in files.** Configuration comes from `vannus.toml` and environment variables; examples use placeholders. The Unity Catalog catalog name is always configuration, default `ai_hub`, and appears in code only in `src/vannus/config.py`.
 4. **Never claim more than was run.** Maturity labels stay honest ("design", "emulated", "not executed"). A claim about an external product needs a source URL and the date it was checked.
 5. **No state-changing git** (`add`, `commit`, `checkout`, `stash`, `reset`, branches). The owner's coordinating session reviews and commits.
+
+## Working on the code
+
+- `uv sync`, then `uv run pytest tests/unit` (no network needed after the first sync) and `uv run vannus demo`.
+- The specification is §7 of the coordinating repository's `design/DESIGN.md`. Names, arguments, return shapes, errors and ids in §7.5–§7.8 are a contract with `tests/contract/`; do not change them without a design decision.
+- The planner (`src/vannus/client/planner.py`) stays pure: it imports nothing from `vannus`, never sees `expected` or `depends_on`, and never branches on `task_id`. A unit test checks this.
+- `docs/EVIDENCE.md` is written by `vannus demo` only; never edit numbers in it by hand. `docs/PRIVACY.md` must list every table of the DDL (a unit test checks this).

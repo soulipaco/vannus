@@ -1,0 +1,29 @@
+# Benchmark tasks (DESIGN §7.8). Values at scale 1, computed by running the SQL on the
+# synthetic estate. Visible to the planner: task_id, split, metric, params, sources,
+# output_unit, domain. Hidden from the planner: expected, depends_on.
+# Table ids assume estate_catalog = "estate" (DESIGN §7.7, Ids).
+tasks:
+  - {task_id: P1, split: practice, metric: order_value, params: {color: red}, output_unit: currency,
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 3.00, depends_on: [T1]}
+  - {task_id: H1, split: heldout, metric: order_value, params: {color: yellow}, output_unit: currency,
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 2.50, depends_on: [T1]}
+  - {task_id: P2, split: practice, metric: revenue_by_region, params: {region: east},
+     sources: ["table:estate.sales.orders", "table:estate.sales.customers_v1"], expected: 0, depends_on: [T2]}
+  - {task_id: H2, split: heldout, metric: customer_count, params: {region: north},
+     sources: ["table:estate.sales.customers_v1"], expected: 2, depends_on: [T2]}
+  - {task_id: P3, split: practice, metric: revenue_by_region, params: {region: north},
+     sources: ["table:estate.sales.orders", "table:estate.sales.customers"], expected: 3500, depends_on: [T3]}
+  - {task_id: H3, split: heldout, metric: revenue_by_region, params: {region: west},
+     sources: ["table:estate.sales.orders", "table:estate.sales.customers"], expected: 550, depends_on: [T3]}
+  - {task_id: P4, split: practice, metric: order_value, params: {color: green},
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 1800, depends_on: [T4]}
+  - {task_id: H4, split: heldout, metric: order_value, params: {color: amber},
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 500, depends_on: [T4]}
+  - {task_id: P5, split: practice, metric: order_count, params: {},
+     sources: ["table:estate.sales.orders"], expected: 7, depends_on: [T5]}
+  - {task_id: H5, split: heldout, metric: order_count, params: {customer_id: 11},
+     sources: ["table:estate.sales.orders"], expected: 1, depends_on: [T5]}
+  - {task_id: H6, split: heldout, metric: order_value, params: {color: blue},
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 1900, depends_on: [T4, T5]}
+  - {task_id: C1, split: control, metric: line_count, params: {color: green},
+     sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 4, depends_on: []}

@@ -1,0 +1,25 @@
+# Type registry (DESIGN §4.2). Loaded into {catalog}.ontology.type_registry by init_store.
+# plane: data | build | knowledge | usage. phase: the phase in which the kind gets an extractor and a consumer.
+kinds:
+  - {kind: Table,      plane: data,      phase: 1, prefix: "table:"}
+  - {kind: Column,     plane: data,      phase: 1, prefix: "column:"}
+  - {kind: Metric,     plane: data,      phase: 1, prefix: "metric:"}
+  - {kind: Job,        plane: build,     phase: 1, prefix: "job:"}
+  - {kind: Repository, plane: build,     phase: 1, prefix: "repo:"}
+  - {kind: CodeUnit,   plane: build,     phase: 1, prefix: "code:"}
+  - {kind: Fact,       plane: knowledge, phase: 1, prefix: "fact:"}
+  - {kind: Dashboard,  plane: data,      phase: 2, prefix: "dashboard:"}
+  - {kind: GenieSpace, plane: data,      phase: 2, prefix: "genie:"}
+  - {kind: App,        plane: build,     phase: 3, prefix: "app:"}
+  - {kind: Model,      plane: build,     phase: 3, prefix: "model:"}
+  - {kind: Concept,    plane: knowledge, phase: 3, prefix: "concept:"}
+  - {kind: Domain,     plane: knowledge, phase: 3, prefix: "domain:"}
+  - {kind: Standard,   plane: knowledge, phase: 3, prefix: "standard:"}
+  - {kind: Skill,      plane: knowledge, phase: 2, prefix: "skill:"}
+  - {kind: Activity,   plane: usage,     phase: 3, prefix: "activity:"}
+  - {kind: Team,       plane: usage,     phase: 3, prefix: "team:"}
+relations:
+  phase1: [CONTAINS, DERIVES_FROM, WRITES, DEFINED_IN, MEASURES, JOINS_WITH, ABOUT]
+  later: [READS, MEANS, IN_DOMAIN, OWNED_BY, GOVERNED_BY, SUPERSEDES, USED, GENERATED]
+# Closed predicate vocabulary for facts (DESIGN §7.7).
+predicates: [unit, superseded_by, unique_key, join_role, soft_delete_column]

@@ -1,0 +1,6 @@
+# Measurement plan (DESIGN §7.5). Fixed before the first run; measure refuses a plan
+# whose file changed after its first run (PlanChanged).
+tasks = ["H1", "H2", "H3", "H4", "H5", "H6"]   # held-out task ids
+runs_per_task = 1                               # the deterministic client gives the same answer every run
+min_gain = 3                                    # held-out tasks that must move fail -> pass to call the result useful
+client = "deterministic"                        # deterministic | agent (agent is phase 1b)

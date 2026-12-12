@@ -1,0 +1,4 @@
+# Bearer token -> principal and roles (DESIGN §7.8). Tokens are synthetic test values.
+tok-analyst: {principal: analyst1, roles: [analyst]}
+tok-finance: {principal: finance1, roles: [analyst, finance]}
+tok-eval:    {principal: evaluator, roles: [analyst]}

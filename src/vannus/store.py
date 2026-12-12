@@ -1,0 +1,212 @@
+"""The store: one DuckDB connection with the Vannus database attached as
+``{catalog}`` and the synthetic estate attached as ``{estate}`` (DESIGN §7.4–7.5).
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import weakref
+from contextlib import contextmanager
+from datetime import datetime
+from importlib import resources
+from pathlib import Path
+from typing import Any, Callable, Iterator
+
+import duckdb
+import yaml
+
+from vannus import _git
+from vannus._util import utc_now
+from vannus.config import Config, render_sql
+
+GENESIS_RELEASE_ID = "rel-0000"
+SQL_FILES = ("ontology.sql", "harvest.sql", "loop.sql")
+
+# Open stores by resolved data_dir, so that estate changes made through
+# ``vannus.estate.build`` while a store is open go through that connection.
+_OPEN: "weakref.WeakValueDictionary[str, Store]" = weakref.WeakValueDictionary()
+_PARAM_RE = re.compile(r"(?<![:\w]):([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def split_statements(text: str) -> list[str]:
+    """Strip ``--`` line comments and split on ``;``. Only for the package's
+    own SQL files, which hold no ``;`` or ``--`` inside string literals."""
+    lines = []
+    for line in text.splitlines():
+        idx = line.find("--")
+        lines.append(line if idx < 0 else line[:idx])
+    return [s.strip() for s in "\n".join(lines).split(";") if s.strip()]
+
+
+def _bind(sql: str, params: Any) -> str:
+    """Accept ``:name`` placeholders for dict parameters (DuckDB uses ``$name``)."""
+    if isinstance(params, dict) and params:
+        return _PARAM_RE.sub(lambda m: "$" + m.group(1) if m.group(1) in params else m.group(0), sql)
+    return sql
+
+
+class Store:
+    """A DuckDB connection with ``{catalog}`` and ``{estate}`` attached.
+
+    ``query`` is the read path; ``execute`` changes data. Both render the
+    ``{catalog}`` and ``{estate}`` placeholders before running.
+    """
+
+    def __init__(self, cfg: Config, con: duckdb.DuckDBPyConnection):
+        self.cfg = cfg
+        self._con = con
+        self._lock = threading.RLock()
+        self.closed = False
+
+    # -- public read/write path ----------------------------------------------
+    def query(self, sql: str, params: Any = None) -> list[dict]:
+        with self._lock:
+            cur = self._con.execute(_bind(render_sql(sql, self.cfg), params), params or None)
+            if cur.description is None:
+                return []
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def execute(self, sql: str, params: Any = None) -> None:
+        with self._lock:
+            self._con.execute(_bind(render_sql(sql, self.cfg), params), params or None)
+
+    def executemany(self, sql: str, rows: list) -> None:
+        if not rows:
+            return
+        with self._lock:
+            self._con.executemany(render_sql(sql, self.cfg), rows)
+
+    def scalar(self, sql: str, params: Any = None) -> Any:
+        rows = self.query(sql, params)
+        if not rows:
+            return None
+        return next(iter(rows[0].values()))
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """All or nothing: used where a refused operation must change no state."""
+        with self._lock:
+            self._con.execute("BEGIN TRANSACTION")
+            try:
+                yield
+            except BaseException:
+                self._con.execute("ROLLBACK")
+                raise
+            else:
+                self._con.execute("COMMIT")
+
+    def close(self) -> None:
+        with self._lock:
+            if not self.closed:
+                self._con.close()
+                self.closed = True
+                _OPEN.pop(str(self.cfg.data_path), None)
+
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+
+def open_store(cfg: Config) -> Store:
+    """Open the store with ``data_dir/vannus.duckdb`` attached as ``{catalog}``
+    and ``data_dir/estate.duckdb`` as ``{estate}``."""
+    cfg.data_path.mkdir(parents=True, exist_ok=True)
+    existing = _OPEN.get(str(cfg.data_path))
+    if existing is not None and not existing.closed:
+        # One connection per data directory per process: DuckDB refuses to
+        # attach the same file twice.
+        existing.close()
+    con = duckdb.connect(":memory:")
+    con.execute(f"ATTACH '{_sql_path(cfg.vannus_db_path)}' AS {cfg.catalog}")
+    con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}")
+    store = Store(cfg, con)
+    _OPEN[str(cfg.data_path)] = store
+    return store
+
+
+def _sql_path(p: Path) -> str:
+    return str(p).replace("'", "''")
+
+
+@contextmanager
+def estate_executor(cfg: Config) -> Iterator[Callable[[str], list[dict]]]:
+    """Run SQL against the estate: through the open store for this data_dir if
+    there is one, else through a direct connection to ``estate.duckdb``.
+    SQL uses the ``{estate}`` placeholder."""
+    store = _OPEN.get(str(cfg.data_path))
+    if store is not None and not store.closed:
+        yield lambda sql: store.query(sql)
+        return
+    cfg.data_path.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(":memory:")
+    try:
+        con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}")
+
+        def run(sql: str) -> list[dict]:
+            cur = con.execute(render_sql(sql, cfg))
+            if cur.description is None:
+                return []
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+        yield run
+    finally:
+        con.close()
+
+
+def _table_exists(store: Store, schema: str, table: str) -> bool:
+    n = store.scalar(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_catalog = ? AND table_schema = ? AND table_name = ?",
+        [store.cfg.catalog, schema, table],
+    )
+    return bool(n)
+
+
+def read_package_text(package: str, name: str) -> str:
+    return resources.files(package).joinpath(name).read_text(encoding="utf-8")
+
+
+def init_store(store: Store, cfg: Config, now: datetime | None = None) -> None:
+    """Create every table of §7.4, the type registry, the genesis release, the
+    ``stable`` channel and the knowledge repository. Idempotent."""
+    ts = utc_now(now)
+    for name in SQL_FILES:
+        text = read_package_text("vannus.sql", name)
+        for stmt in split_statements(text):
+            stmt = stmt.replace("CREATE TABLE {catalog}", "CREATE TABLE IF NOT EXISTS {catalog}")
+            store.execute(stmt)
+
+    if not store.scalar("SELECT COUNT(*) FROM {catalog}.ontology.type_registry"):
+        types = yaml.safe_load(read_package_text("vannus.ontology", "types.yml"))
+        store.executemany(
+            "INSERT INTO {catalog}.ontology.type_registry VALUES (?, ?, ?)",
+            [[k["kind"], k["plane"], k["phase"]] for k in types["kinds"]],
+        )
+
+    repo = cfg.knowledge_dir
+    _git.init_repo(repo)
+    (repo / "facts").mkdir(exist_ok=True)
+    commit = _git.head(repo)
+    if commit is None:
+        (repo / "README.md").write_text(
+            "# Knowledge repository\n\nOne file per approved fact in `facts/`, written by the Vannus publisher.\n",
+            encoding="utf-8",
+        )
+        commit = _git.commit_all(repo, f"release {GENESIS_RELEASE_ID}: genesis", when=ts)
+
+    if not store.scalar("SELECT COUNT(*) FROM {catalog}.loop.release"):
+        store.execute(
+            "INSERT INTO {catalog}.loop.release VALUES (?, NULL, 'genesis', NULL, NULL, ?, ?)",
+            [GENESIS_RELEASE_ID, commit, ts],
+        )
+    if not store.scalar("SELECT COUNT(*) FROM {catalog}.loop.channel WHERE name = 'stable'"):
+        store.execute(
+            "INSERT INTO {catalog}.loop.channel VALUES ('stable', ?, ?)", [GENESIS_RELEASE_ID, ts]
+        )
+
+
+__all__ = ["Store", "open_store", "init_store", "render_sql", "GENESIS_RELEASE_ID", "estate_executor"]

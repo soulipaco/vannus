@@ -1,0 +1,43 @@
+# Ground truth for the planted traps (DESIGN §7.8). Used by the demo and the
+# unit tests; never imported by the planner.
+traps:
+  - id: T1
+    about: ["column:{estate}.sales.orders.amount"]
+    predicate: unit
+    value: cents
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P1, H1]
+  - id: T2
+    about: ["table:{estate}.sales.customers_v1"]
+    predicate: superseded_by
+    value: "table:{estate}.sales.customers"
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P2, H2]
+  - id: T3
+    about: ["column:{estate}.sales.customers.customer_key", "table:{estate}.sales.customers"]
+    predicate: unique_key
+    value: customer_key
+    qualifiers: {}
+    domain: sales
+    check_sql: "SELECT COUNT(*) = COUNT(DISTINCT customer_key) AND COUNT(*) > COUNT(DISTINCT customer_id) FROM {estate}.sales.customers"
+    tasks: [P3, H3]
+  - id: T4
+    about: ["edge:table:{estate}.sales.orders|JOINS_WITH|table:{estate}.sales.order_lines"]
+    predicate: join_role
+    value: filter_only
+    qualifiers: {metric: "metric:order_value"}
+    domain: sales
+    check_sql: null
+    tasks: [P4, H4, H6]
+  - id: T5
+    about: ["table:{estate}.sales.orders"]
+    predicate: soft_delete_column
+    value: deleted_at
+    qualifiers: {}
+    domain: sales
+    check_sql: "SELECT SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) > 0 FROM {estate}.sales.orders"
+    tasks: [P5, H5, H6]
