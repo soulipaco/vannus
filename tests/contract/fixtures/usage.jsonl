@@ -1,0 +1,3 @@
+{"request_id":"usage-ok","event_time":"2026-01-08T10:00:00Z","requester":"analyst1","destination_model":"synthetic","input_tokens":10,"output_tokens":5,"status_code":200,"work_ref":"{work_ref:1}","coding_agent":"synthetic"}
+{"request_id":"usage-prompt","event_time":"2026-01-08T10:00:00Z","requester":"analyst1","destination_model":"synthetic","input_tokens":10,"output_tokens":5,"status_code":200,"work_ref":"{work_ref:1}","coding_agent":"synthetic","prompt":"PROMPT_CANARY_8247"}
+{"request_id":"usage-response","event_time":"2026-01-08T10:00:00Z","requester":"analyst1","destination_model":"synthetic","input_tokens":10,"output_tokens":5,"status_code":200,"work_ref":"{work_ref:1}","coding_agent":"synthetic","response":"RESPONSE_CANARY_3591"}

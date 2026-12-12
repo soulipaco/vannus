@@ -1,0 +1,5 @@
+# Syntactically valid TOML, outside the permitted run count.
+tasks = ["H4"]
+runs_per_task = 0
+min_gain = 1
+client = "deterministic"

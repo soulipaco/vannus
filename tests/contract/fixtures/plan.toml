@@ -1,0 +1,4 @@
+tasks = ["H1", "H2", "H3", "H4", "H5", "H6"]
+runs_per_task = 1
+min_gain = 1
+client = "deterministic"

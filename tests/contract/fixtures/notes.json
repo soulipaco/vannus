@@ -1,0 +1,283 @@
+{
+  "T1": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:2}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "cents",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Orders store amounts in cents.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:3}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "cents",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Orders store amounts in cents.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "T2": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:4}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.customers_v1"
+      ],
+      "claims": [
+        {
+          "about": [
+            "table:estate.sales.customers_v1"
+          ],
+          "predicate": "superseded_by",
+          "value": "table:estate.sales.customers",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Use customers in place of customers_v1.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:5}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.customers_v1"
+      ],
+      "claims": [
+        {
+          "about": [
+            "table:estate.sales.customers_v1"
+          ],
+          "predicate": "superseded_by",
+          "value": "table:estate.sales.customers",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Use customers in place of customers_v1.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "T3": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:6}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.customers"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.customers.customer_key",
+            "table:estate.sales.customers"
+          ],
+          "predicate": "unique_key",
+          "value": "customer_key",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Join on customer_key to identify one customer row.",
+          "how_known": "query_result",
+          "check_sql": "SELECT COUNT(*) = COUNT(DISTINCT customer_key) AND COUNT(*) > COUNT(DISTINCT customer_id) FROM {estate}.sales.customers"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "T5": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:7}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "table:estate.sales.orders"
+          ],
+          "predicate": "soft_delete_column",
+          "value": "deleted_at",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Exclude orders with a deletion timestamp.",
+          "how_known": "query_result",
+          "check_sql": "SELECT SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) > 0 FROM {estate}.sales.orders"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "inventory": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:8}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.inventory.stock"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.inventory.stock.qty"
+          ],
+          "predicate": "unit",
+          "value": "pack_12",
+          "qualifiers": {},
+          "domain": "inventory",
+          "statement": "Stock quantities count packs of twelve.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:9}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.inventory.stock"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.inventory.stock.qty"
+          ],
+          "predicate": "unit",
+          "value": "pack_12",
+          "qualifiers": {},
+          "domain": "inventory",
+          "statement": "Stock quantities count packs of twelve.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "finance": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:10}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "currency",
+          "qualifiers": {},
+          "domain": "finance_reporting",
+          "statement": "Reporting interprets amounts in currency units.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:11}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "currency",
+          "qualifiers": {},
+          "domain": "finance_reporting",
+          "statement": "Reporting interprets amounts in currency units.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "conflict": [
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:12}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "currency",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Sales amounts are in currency units.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "note_version": 1,
+      "work_ref": "{work_ref:13}",
+      "purpose": "analysis",
+      "assets": [
+        "table:estate.sales.orders"
+      ],
+      "claims": [
+        {
+          "about": [
+            "column:estate.sales.orders.amount"
+          ],
+          "predicate": "unit",
+          "value": "currency",
+          "qualifiers": {},
+          "domain": "sales",
+          "statement": "Sales amounts are in currency units.",
+          "how_known": "documentation"
+        }
+      ],
+      "gaps": []
+    }
+  ]
+}
