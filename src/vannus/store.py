@@ -111,9 +111,14 @@ class Store:
         self.close()
 
 
-def open_store(cfg: Config) -> Store:
+def open_store(cfg: Config, estate_read_only: bool = False) -> Store:
     """Open the store with ``data_dir/vannus.duckdb`` attached as ``{catalog}``
-    and ``data_dir/estate.duckdb`` as ``{estate}``."""
+    and ``data_dir/estate.duckdb`` as ``{estate}``.
+
+    ``estate_read_only`` attaches the estate read-only. ``vannus serve`` uses
+    it: DuckDB lets several processes open a file read-only together, but a
+    read-write opener locks out every other process, including the bench
+    server (``vannus bench-serve``)."""
     cfg.data_path.mkdir(parents=True, exist_ok=True)
     existing = _OPEN.get(str(cfg.data_path))
     if existing is not None and not existing.closed:
@@ -122,7 +127,8 @@ def open_store(cfg: Config) -> Store:
         existing.close()
     con = duckdb.connect(":memory:")
     con.execute(f"ATTACH '{_sql_path(cfg.vannus_db_path)}' AS {cfg.catalog}")
-    con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}")
+    mode = " (READ_ONLY)" if estate_read_only else ""
+    con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}{mode}")
     store = Store(cfg, con)
     _OPEN[str(cfg.data_path)] = store
     return store

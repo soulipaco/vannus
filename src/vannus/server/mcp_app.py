@@ -4,13 +4,16 @@ A thin wrapper: every tool forwards its arguments to the transport-free
 ``ContextServer.call`` with the bearer token from the request's
 ``Authorization`` header. With ``note_preview = "client_prompt"`` the
 ``submit_note`` tool carries ``_meta["anthropic/requiresUserInteraction"] =
-true``. Phase 1a calls tools in process; this app is exercised in 1b.
+true``. Phase 1a calls tools in process; phase 1b runs this app over
+Streamable HTTP (``vannus serve``), and a unit test drives it with the MCP
+SDK's own HTTP client.
 
 Uses the ``mcp`` package (v2: ``mcp.server.mcpserver.MCPServer``).
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -71,13 +74,32 @@ def build_app(store: Store, cfg: Config):
         return forward("submit_note", {"note_version": note_version, "purpose": purpose, "work_ref": work_ref,
                                        "assets": assets, "claims": claims, "gaps": gaps}, ctx)
 
+    # The SDK derives each tool's input schema from the Python signature, which
+    # loses §7.6's structure (claim fields, the predicate and purpose
+    # vocabularies, length limits). A real client only knows what the listing
+    # tells it, so the listing carries the transport-free schemas instead.
+    # ``ContextServer.call`` still validates every argument. (Uses the SDK's
+    # tool manager, which has no public setter for this; a unit test guards it.)
+    for name, spec in TOOL_SCHEMAS.items():
+        tool = app._tool_manager.get_tool(name)  # noqa: SLF001
+        if tool is not None:
+            tool.parameters = json.loads(json.dumps(spec["inputSchema"]))
+
     return app
 
 
-def serve(cfg: Config, port: int = 8765) -> None:  # pragma: no cover - interactive
-    store = open_store(cfg)
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8765
+
+
+def serve(cfg: Config, port: int = DEFAULT_PORT) -> None:  # pragma: no cover - runs until stopped
+    """Streamable HTTP on ``127.0.0.1:<port>/mcp``. The store must exist
+    (``vannus estate build``, ``vannus init``, ``vannus extract``). The estate
+    is attached read-only, so ``vannus bench-serve`` can open it too."""
+    store = open_store(cfg, estate_read_only=True)
     app = build_app(store, cfg)
-    app.run(transport="streamable-http", host="127.0.0.1", port=port)
+    print(f"vannus context server on http://{HOST}:{port}/mcp (note_preview = {cfg.note_preview})", flush=True)
+    app.run(transport="streamable-http", host=HOST, port=port)
 
 
-__all__ = ["build_app", "serve", "REQUIRES_USER_INTERACTION"]
+__all__ = ["build_app", "serve", "REQUIRES_USER_INTERACTION", "HOST", "DEFAULT_PORT"]

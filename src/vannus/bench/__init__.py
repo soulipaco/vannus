@@ -4,6 +4,10 @@
 never imports this module: the runner hands it a ``VisibleTask`` without
 ``expected`` or ``depends_on``.
 
+Each task also carries a ``question``: one or two sentences an analyst would
+ask, for a real agent (phase 1b). It names the metric and its parameters and
+never the trap or its fix. The deterministic planner ignores it.
+
 ``reference_sql`` holds the ground-truth query per metric. At scale 1 it
 reproduces the Expected column of §7.8; at ``scale > 1`` it is how expected
 values are computed, never by the planner.
@@ -22,7 +26,8 @@ from vannus.errors import ValidationError
 
 SPLITS = ("practice", "heldout", "control")
 UNITS = ("stored", "currency")
-_TASK_KEYS = {"task_id", "split", "metric", "params", "sources", "output_unit", "domain", "expected", "depends_on"}
+_TASK_KEYS = {"task_id", "split", "metric", "params", "sources", "output_unit", "domain", "question", "expected",
+              "depends_on"}
 
 
 @dataclass(frozen=True)
@@ -36,6 +41,7 @@ class VisibleTask:
     sources: list[str]
     output_unit: str = "stored"
     domain: str = "sales"
+    question: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +53,7 @@ class TaskSpec:
     sources: list[str] = field(default_factory=list)
     output_unit: str = "stored"
     domain: str = "sales"
+    question: str = ""
     expected: float | None = None
     depends_on: list[str] = field(default_factory=list)
 
@@ -59,6 +66,7 @@ class TaskSpec:
             sources=list(self.sources),
             output_unit=self.output_unit,
             domain=self.domain,
+            question=self.question,
         )
 
 
@@ -83,6 +91,7 @@ def task_from_dict(d: dict) -> TaskSpec:
         sources=list(d.get("sources") or []),
         output_unit=unit,
         domain=d.get("domain") or "sales",
+        question=str(d.get("question") or ""),
         expected=float(expected) if expected is not None else None,
         depends_on=list(d.get("depends_on") or []),
     )

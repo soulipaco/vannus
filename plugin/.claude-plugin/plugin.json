@@ -1,0 +1,5 @@
+{
+  "name": "vannus",
+  "version": "0.1.0",
+  "description": "Look up approved and observed knowledge about the data estate before writing SQL, and leave notes and gaps when you learn something (phase 1b prototype, local servers only)."
+}

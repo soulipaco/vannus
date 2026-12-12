@@ -19,3 +19,4 @@ gap_score_threshold = 0.5
 response_token_cap = 2000
 retention_usage_days = 90
 retention_content_hours = 24
+agent_cli = ""                # phase 1b pilot: path of the Claude Code CLI; "" = env VANNUS_AGENT_CLI, else `claude` on PATH

@@ -2,7 +2,7 @@
 
 A self-improving knowledge layer on top of governed coding-agent usage on Databricks. Vannus collects a team's artefacts into a typed graph, serves it to coding agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved, versioned facts. The name is the Roman winnowing fan, which separates grain from chaff. Personal portfolio project; all data is synthetic.
 
-**Maturity: prototype, phase 1a.** The loop runs end to end on a laptop, on a synthetic estate with planted traps, with a deterministic model-free client. No real agent, workspace or person is involved yet. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+**Maturity: prototype, phase 1a; phase 1b pieces built, not yet run with a model.** The loop runs end to end on a laptop, on a synthetic estate with planted traps, with a deterministic model-free client. The pieces a real agent needs (HTTP server, bench server, plugin, usage from client output, pilot runner) exist and are tested with the MCP SDK's client and with a stub in place of the agent; no model session has run. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
 
 ## What phase 1a does
 
@@ -13,6 +13,19 @@ A self-improving knowledge layer on top of governed coding-agent usage on Databr
 5. **Deterministic client.** A pure planner turns a task and the served facts into SQL. The same benchmark tasks fail on the observed-only release and pass once the right facts are approved.
 
 The specification is `design/DESIGN.md` §7 in the coordinating repository; this repository implements it.
+
+## Phase 1b pieces
+
+- **`vannus serve`**: the context server over Streamable HTTP on `127.0.0.1:8765/mcp`. The bearer token goes in the `Authorization` header. With `note_preview = "client_prompt"`, the listing of `submit_note` carries `_meta["anthropic/requiresUserInteraction"] = true`.
+- **`vannus bench-serve`** (**emulated**), on `127.0.0.1:8766/mcp`, with two tools:
+  - `run_sql`: one read-only `SELECT` on a private copy of the estate tables the caller may see, with rows capped;
+  - `submit_answer`: records a task's number for scoring.
+
+  It stands in for the platform's SQL tools; the context server never runs SQL.
+- **`plugin/`**: `.mcp.json` for both servers (token from `VANNUS_TOKEN`) and `skills/vannus/SKILL.md`.
+- **`vannus ingest client-output`**: token counts from `claude -p --output-format json` into `usage_request`, level-1 columns only (`usage_source = "client_output"`).
+- **`vannus pilot --tasks P1,P4 --model <id> [--dry-run]`**: one isolated headless Claude Code session per practice task (at most five) against both servers. It writes one JSON line per session. `--dry-run` prints the commands and prompts and runs nothing.
+- **[`docs/NOTE_PREVIEW.md`](docs/NOTE_PREVIEW.md)**: the owner's procedure for the note-preview test.
 
 ## Run it
 
@@ -40,8 +53,12 @@ Configuration is `vannus.toml` (see [`vannus.example.toml`](vannus.example.toml)
 | Estate | **emulated** | Synthetic, hand-specified, with planted traps; no real catalog |
 | Planner (client) | **emulated** | Deterministic and model-free; stands in for a coding agent until phase 1b |
 | Reviewer | **emulated** | The demo approves as a script; a person approves through `vannus review` |
-| Usage source | emulated | Fixture files; the gateway's usage table is phase 2 |
-| MCP transport | built, not exercised | `vannus serve` (Streamable HTTP on localhost); the per-note preview flag is tested in phase 1b |
+| Usage source | emulated | Fixture files, or the client's own output in phase 1b; the gateway's usage table is phase 2 |
+| MCP transport | prototype | `vannus serve` (Streamable HTTP on localhost), tested over HTTP with the MCP SDK's client; not yet with Claude Code |
+| Note preview in the client | **not executed** | Procedure in `docs/NOTE_PREVIEW.md`; whether the analyst sees the note is open |
+| Bench server | **emulated** | Stands in for the platform's SQL tools |
+| Usage from client output | prototype | Parser written against the documented result fields; that the CLI prints exactly them is unverified |
+| Plugin, pilot runner | built, **not executed** | Checked with `--dry-run` and a stub agent; no model session has run |
 | Publisher adapters (Unity Catalog, Genie) | design | Interface only (`vannus/publish/base.py`) |
 | Databricks backend | not built | Phase 2 |
 
@@ -60,10 +77,11 @@ src/vannus/
   loop/       signals, proposer, bundle, gate, review, release, measure
   server/     tools (transport-free), auth, MCP app
   client/     planner (pure), runner
-  bench/      tasks.yml, plan example, reference SQL
+  bench/      tasks.yml (with plain-language questions), plan example, reference SQL, bench server (emulated)
+  pilot.py    the phase-1b pilot runner
   publish/    adapter interface
 tests/unit/       implementation lane
 tests/contract/   contract test, written separately from the specification
-docs/             PRIVACY.md, EVIDENCE.md
-plugin/           Claude Code plugin (phase 1b; placeholder)
+docs/             PRIVACY.md, EVIDENCE.md, NOTE_PREVIEW.md
+plugin/           Claude Code plugin (phase 1b): .mcp.json, skills/vannus/SKILL.md
 ```

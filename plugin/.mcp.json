@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "vannus": {
+      "type": "http",
+      "url": "${VANNUS_URL:-http://127.0.0.1:8765/mcp}",
+      "headers": {"Authorization": "Bearer ${VANNUS_TOKEN}"}
+    },
+    "vannus_bench": {
+      "type": "http",
+      "url": "${VANNUS_BENCH_URL:-http://127.0.0.1:8766/mcp}",
+      "headers": {"Authorization": "Bearer ${VANNUS_TOKEN}"}
+    }
+  }
+}

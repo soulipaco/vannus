@@ -1,4 +1,4 @@
-# Privacy: every stored field (phase 1a)
+# Privacy: every stored field (phase 1a, with the phase-1b additions)
 
 What Vannus stores at **level 1**, the only level phase 1 accepts (`harvest_level = 1`; any other value is a `ConfigError`). The position behind it is DESIGN §3 and is not legal advice. Everything here runs on a laptop with a synthetic estate and synthetic principals (`analyst1`, `finance1`, `evaluator`); no real person's data is involved.
 
@@ -20,11 +20,11 @@ Tests named below are in `tests/unit/` (implementation lane). Behaviour numbers 
 
 | Table.column | What it holds | Personal | Guarded by |
 |---|---|---|---|
-| usage_request.request_id | Gateway request id | no | `test_harvest.py::test_usage_level_1_stores_no_content` |
+| usage_request.request_id | Gateway request id; from client output (phase 1b) `<session_id>:<model>` | no | `test_harvest.py::test_usage_level_1_stores_no_content`; client output keeps only these columns: `test_client_output.py::test_rows_hold_only_level_one_columns`, `test_client_output.py::test_ingest_stores_no_content` |
 | usage_request.event_time | When the request ran | with requester | same; retention: `test_privacy_doc.py::test_usage_retention` |
 | usage_request.requester | Principal name | **yes** | lives only here: `test_harvest.py::test_no_person_columns_outside_restricted` |
 | usage_request.destination_model | Model name | with requester | — |
-| usage_request.input_tokens, output_tokens | Token counts | with requester | — |
+| usage_request.input_tokens, output_tokens | Token counts; from client output, input = uncached + cache reads + cache writes | with requester | `test_client_output.py::test_rows_hold_only_level_one_columns` |
 | usage_request.status_code, auth_mode | HTTP status, OAuth or token | with requester | — |
 | usage_request.work_ref | Issued work ref, if any | with requester | linking only through issued refs: `test_harvest.py::test_receipts_link_only_through_issued_refs` |
 | usage_request.coding_agent | Client name | with requester | — |
@@ -93,5 +93,18 @@ Retention: `vannus.harvest.usage.apply_retention` deletes usage rows older than 
 | `data_dir/knowledge/facts/*.json` | One canonical JSON file per fact in the current release; commits authored by `vannus-publisher` | no |
 | `data_dir/estate_repo/estate.sql` | The synthetic estate's SQL | no |
 | `data_dir/estate.duckdb` | The synthetic estate | synthetic only |
+
+### Phase 1b files (bench server and pilot runner)
+
+The bench server and the pilot write files, never tables. Everything in them is synthetic; the data directory is git-ignored.
+
+| Where | What | Personal |
+|---|---|---|
+| `data_dir/bench/answers.jsonl`, or the run's `answers.jsonl` | Per `submit_answer`: random id, task id, the number, the work ref if given, time. No principal. | work ref links to restricted |
+| `data_dir/pilot/<run>/mcp.json` | The two server addresses; the token as `${VANNUS_TOKEN}`, or the synthetic pilot token with `--token-in-config` | no |
+| `data_dir/pilot/<run>/sessions/<task>/stdout.json` | The client's full JSON output, **including the agent's final reply text**. Kept for debugging the pilot; never ingested. Only token counts reach `usage_request`. | synthetic only; at work this file would be level-2 content (DESIGN §3.2) |
+| `data_dir/pilot/<run>/sessions/<task>/stderr.txt`, `*-server.log` | Client and server diagnostics | synthetic only |
+| `data_dir/pilot/<run>/usage.jsonl` | The usage rows handed to `ingest_usage`: level-1 columns only | with requester |
+| `data_dir/pilot/<run>/sessions.jsonl`, `summary.json` | Per session: task, model, work ref, times, token counts, turns, answer, pass, counts of notes and gaps, failures. No reply text, no principal. | work ref links to restricted |
 
 Coverage of this file: `test_privacy_doc.py::test_privacy_doc_lists_every_table` fails when a table is added to the DDL without a row here.

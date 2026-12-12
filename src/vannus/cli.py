@@ -21,8 +21,10 @@ def _print(obj: Any) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="vannus", description="Vannus phase 1a: the model-free loop on a synthetic estate.")
+    p = argparse.ArgumentParser(prog="vannus", description="Vannus: the model-free loop on a synthetic estate "
+                                                          "(phase 1a) and the pieces for a real agent (phase 1b).")
     p.add_argument("--config", help="path to vannus.toml (default: $VANNUS_CONFIG, else ./vannus.toml)")
+    p.add_argument("--data-dir", help="override data_dir from the configuration")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init", help="create the store, the genesis release and the knowledge repository")
@@ -32,12 +34,40 @@ def _parser() -> argparse.ArgumentParser:
     b.add_argument("--seed", type=int, default=0)
     sub.add_parser("extract", help="extract observed rows from the estate")
     sub.add_parser("verify", help="re-check approved facts; mark stale ones")
-    s = sub.add_parser("serve", help="run the MCP server (Streamable HTTP on localhost)")
+    s = sub.add_parser("serve", help="run the context server (MCP, Streamable HTTP on 127.0.0.1)")
     s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--note-preview", choices=["client_prompt", "none"],
+                   help="override note_preview from the configuration")
+    bs = sub.add_parser("bench-serve", help="run the bench server (emulated SQL tools; MCP on 127.0.0.1)")
+    bs.add_argument("--port", type=int, default=8766)
+    bs.add_argument("--max-rows", type=int, default=200)
+    bs.add_argument("--timeout", type=float, default=10.0, help="seconds before a query is stopped")
+    bs.add_argument("--answers", help="answers file (default: <data_dir>/bench/answers.jsonl)")
+
+    pl = sub.add_parser("pilot", help="phase 1b: one headless Claude Code session per practice task")
+    pl.add_argument("--tasks", required=True, help="comma-separated practice task ids, at most 5 (e.g. P1,P4)")
+    pl.add_argument("--model", required=True, help="model id passed to the client")
+    pl.add_argument("--dry-run", action="store_true", help="print the commands and prompts; run nothing")
+    pl.add_argument("--agent-cli", help="path of the Claude Code CLI (default: agent_cli, $VANNUS_AGENT_CLI, PATH)")
+    pl.add_argument("--plugin-dir", help="plugin directory with skills/vannus/SKILL.md (default: ./plugin of the checkout)")
+    pl.add_argument("--max-turns", type=int, default=20)
+    pl.add_argument("--timeout", type=float, default=600.0, help="seconds per session before it is stopped")
+    pl.add_argument("--context-port", type=int, default=8765)
+    pl.add_argument("--bench-port", type=int, default=8766)
+    pl.add_argument("--max-budget-usd", type=float, help="passed to the client as --max-budget-usd")
+    pl.add_argument("--run-id", help="name of the run directory (default: timestamp)")
+    pl.add_argument("--token-in-config", action="store_true",
+                    help="write the synthetic pilot token into the run's mcp.json instead of ${VANNUS_TOKEN} "
+                         "(fallback if the client does not expand variables in --mcp-config files)")
 
     ing = sub.add_parser("ingest", help="ingest receipts or usage").add_subparsers(dest="sub", required=True)
     ing.add_parser("receipts").add_argument("file")
     ing.add_parser("usage").add_argument("file")
+    co = ing.add_parser("client-output", help="usage from `claude -p --output-format json` (usage_source = client_output)")
+    co.add_argument("file")
+    co.add_argument("--requester", required=True, help="principal name, e.g. analyst1")
+    co.add_argument("--work-ref")
+    co.add_argument("--model", help="model to record when the output names none")
 
     loop = sub.add_parser("loop", help="signals, proposals, gate").add_subparsers(dest="sub", required=True)
     loop.add_parser("signals")
@@ -82,7 +112,16 @@ def _store(cfg):
 
 def run(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    cfg = load_config(args.config)
+    overrides: dict[str, Any] = {}
+    if args.data_dir:
+        overrides["data_dir"] = args.data_dir
+    if args.cmd == "serve" and args.note_preview:
+        overrides["note_preview"] = args.note_preview
+    if args.cmd == "pilot":
+        # A headless run denies a tool flagged for user interaction (DESIGN §3.4),
+        # and its usage comes from the client's own output.
+        overrides.update(note_preview="none", usage_source="client_output")
+    cfg = load_config(args.config, **overrides)
 
     if args.cmd == "demo":
         from vannus.demo import run_demo
@@ -107,6 +146,33 @@ def run(argv: list[str] | None = None) -> int:
         serve(cfg, port=args.port)
         return 0
 
+    if args.cmd == "bench-serve":
+        from vannus.bench.server import bench_serve
+
+        bench_serve(cfg, port=args.port, max_rows=args.max_rows, timeout_seconds=args.timeout,
+                    answers_path=Path(args.answers) if args.answers else None)
+        return 0
+
+    if args.cmd == "pilot":
+        from vannus.pilot import PilotOptions, format_dry_run, plan_pilot, resolve_agent_cli, run_pilot
+
+        opts = PilotOptions(
+            tasks=tuple(args.tasks.split(",")), model=args.model,
+            agent_cli=resolve_agent_cli(cfg, args.agent_cli),
+            plugin_dir=Path(args.plugin_dir) if args.plugin_dir else None,
+            max_turns=args.max_turns, timeout_seconds=args.timeout, context_port=args.context_port,
+            bench_port=args.bench_port, max_budget_usd=args.max_budget_usd, run_id=args.run_id,
+            config_path=args.config, token_in_config=args.token_in_config,
+        )
+        if args.dry_run:
+            print(format_dry_run(plan_pilot(cfg, opts)))
+            if not opts.agent_cli:
+                print("warning: no Claude Code CLI configured (agent_cli, VANNUS_AGENT_CLI or --agent-cli)",
+                      file=sys.stderr)
+            return 0
+        _print(run_pilot(cfg, opts))
+        return 0
+
     store = _store(cfg)
     try:
         if args.cmd == "init":
@@ -127,6 +193,17 @@ def run(argv: list[str] | None = None) -> int:
                 from vannus.harvest.receipts import ingest_receipts
 
                 _print(ingest_receipts(store, args.file))
+            elif args.sub == "client-output":
+                from datetime import datetime, timezone
+
+                from vannus.harvest.client_output import ingest_client_output, parse_result
+
+                result = parse_result(Path(args.file).read_text(encoding="utf-8"))
+                spool = cfg.data_path / "usage_spool" / (Path(args.file).stem + ".jsonl")
+                _print(ingest_client_output(store, cfg, [{
+                    "result": result, "requester": args.requester, "work_ref": args.work_ref,
+                    "event_time": datetime.fromtimestamp(Path(args.file).stat().st_mtime, timezone.utc),
+                    "model_hint": args.model}], spool))
             else:
                 from vannus.harvest.usage import ingest_usage
 

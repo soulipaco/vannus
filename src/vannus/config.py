@@ -39,6 +39,9 @@ class Config:
     response_token_cap: int = 2000
     retention_usage_days: int = 90
     retention_content_hours: int = 24
+    # Phase 1b: path of the coding-agent CLI the pilot runs (Claude Code).
+    # Empty means: env VANNUS_AGENT_CLI, else `claude` on PATH.
+    agent_cli: str = ""
 
     # Paths derived from data_dir -------------------------------------------
     @property
@@ -126,6 +129,8 @@ def _validate(values: dict[str, Any]) -> dict[str, Any]:
     _int("response_token_cap", out["response_token_cap"], 100)
     _int("retention_usage_days", out["retention_usage_days"], 1)
     _int("retention_content_hours", out["retention_content_hours"], 1, 168)
+    if not isinstance(out["agent_cli"], str):
+        raise ConfigError("agent_cli must be a path string")
     return out
 
 
@@ -166,6 +171,9 @@ def load_config(path: str | os.PathLike | None = None, **overrides: Any) -> Conf
     env_catalog = os.environ.get("VANNUS_CATALOG")
     if env_catalog:
         values["catalog"] = env_catalog
+    env_cli = os.environ.get("VANNUS_AGENT_CLI")
+    if env_cli and not values.get("agent_cli"):
+        values["agent_cli"] = env_cli
 
     unknown = set(overrides) - _KEYS
     if unknown:

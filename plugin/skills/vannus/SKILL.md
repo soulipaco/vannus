@@ -1,0 +1,34 @@
+---
+name: vannus
+description: Use before writing or running SQL against the data estate, or when answering a question about its tables, columns or metrics. Look things up in Vannus first, and leave a note or a gap for the team when you learn something.
+---
+
+# Vannus: look it up first, leave what you learned
+
+Vannus holds what your team knows about the data estate: the tables, columns, joins and metric definitions observed on the platform, and the facts reviewers have approved. Every item says whether it is observed or asserted, which release it comes from and when it was last verified. Your identity comes from your connection; never pass a user, role or channel.
+
+## Before you write SQL
+
+1. Call `search_context` with the words of the question: the metric, the tables, the business terms.
+2. Call `get_asset` on the metric and on every table you plan to use. Read the approved facts as well as the columns and edges. A fact applies to your work when its domain matches it.
+3. Follow approved facts unless the data contradicts them. If it does, say so in a note.
+4. If Vannus has nothing approved about something you need, it says so plainly and logs a gap. Do not fill the hole silently: work it out from the data and state what you assumed.
+
+## While you work
+
+- Run SQL only through the SQL tool you were given. Read-only; the estate's tables are named `<schema>.<table>`.
+- Check the assumptions your answer depends on against the data. When a result surprises you, find out why before you report it.
+
+## When you learn something
+
+Leave a note with `submit_note` when you learned something about the data that the next person would want to know and Vannus did not tell you.
+
+- One claim per thing learned. `about` holds the Vannus ids it is about (`table:<catalog>.<schema>.<table>`, `column:<catalog>.<schema>.<table>.<column>`, `metric:<name>`, or an edge id `edge:<from id>|<REL>|<to id>` as `get_asset` returns it).
+- `predicate` comes from the list in the tool's schema; `value` is its value; `domain` is the business area the claim holds for; `statement` is one plain sentence of at most 300 characters; `how_known` says how you know.
+- If a short `SELECT` proves the claim, add it as `check_sql`: it returns true when the claim holds and writes the catalog as `{estate}` (for example `{estate}.<schema>.<table>`).
+- Put the work reference you were given in `work_ref`.
+- If what you learned fits none of the predicates, leave it as a gap in the note instead.
+
+Call `report_gap` when you needed something and Vannus did not have it, even if you then worked it out yourself. Include the work reference.
+
+Never put personal data, credentials or query results in a note or a gap. Your client may show you the note before it is sent.

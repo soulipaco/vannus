@@ -1,29 +1,43 @@
 # Benchmark tasks (DESIGN §7.8). Values at scale 1, computed by running the SQL on the
 # synthetic estate. Visible to the planner: task_id, split, metric, params, sources,
-# output_unit, domain. Hidden from the planner: expected, depends_on.
+# output_unit, domain, question. Hidden from the planner and from agents: expected, depends_on.
+# `question` is the plain-language form a real agent gets (phase 1b): it names the metric
+# and its parameters, never the trap or its fix.
 # Table ids assume estate_catalog = "estate" (DESIGN §7.7, Ids).
 tasks:
   - {task_id: P1, split: practice, metric: order_value, params: {color: red}, output_unit: currency,
+     question: "What is the total value of orders with red items? Give it as a currency amount.",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 3.00, depends_on: [T1]}
   - {task_id: H1, split: heldout, metric: order_value, params: {color: yellow}, output_unit: currency,
+     question: "What is the total value of orders with yellow items? Give it as a currency amount.",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 2.50, depends_on: [T1]}
   - {task_id: P2, split: practice, metric: revenue_by_region, params: {region: east},
+     question: "What was our revenue from customers in the east region?",
      sources: ["table:estate.sales.orders", "table:estate.sales.customers_v1"], expected: 0, depends_on: [T2]}
   - {task_id: H2, split: heldout, metric: customer_count, params: {region: north},
+     question: "How many customers do we have in the north region?",
      sources: ["table:estate.sales.customers_v1"], expected: 2, depends_on: [T2]}
   - {task_id: P3, split: practice, metric: revenue_by_region, params: {region: north},
+     question: "What was our revenue from customers in the north region?",
      sources: ["table:estate.sales.orders", "table:estate.sales.customers"], expected: 3500, depends_on: [T3]}
   - {task_id: H3, split: heldout, metric: revenue_by_region, params: {region: west},
+     question: "What was our revenue from customers in the west region?",
      sources: ["table:estate.sales.orders", "table:estate.sales.customers"], expected: 550, depends_on: [T3]}
   - {task_id: P4, split: practice, metric: order_value, params: {color: green},
+     question: "What is the total value of orders with green items?",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 1800, depends_on: [T4]}
   - {task_id: H4, split: heldout, metric: order_value, params: {color: amber},
+     question: "What is the total value of orders with amber items?",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 500, depends_on: [T4]}
   - {task_id: P5, split: practice, metric: order_count, params: {},
+     question: "How many orders do we have?",
      sources: ["table:estate.sales.orders"], expected: 7, depends_on: [T5]}
   - {task_id: H5, split: heldout, metric: order_count, params: {customer_id: 11},
+     question: "How many orders has customer 11 placed?",
      sources: ["table:estate.sales.orders"], expected: 1, depends_on: [T5]}
   - {task_id: H6, split: heldout, metric: order_value, params: {color: blue},
+     question: "What is the total value of orders with blue items?",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 1900, depends_on: [T4, T5]}
   - {task_id: C1, split: control, metric: line_count, params: {color: green},
+     question: "How many order lines are green?",
      sources: ["table:estate.sales.orders", "table:estate.sales.order_lines"], expected: 4, depends_on: []}
