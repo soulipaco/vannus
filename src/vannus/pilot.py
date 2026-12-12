@@ -10,6 +10,14 @@ counts from the client's own JSON output (``usage_source = "client_output"``),
 reads the notes and gaps left under each ``work_ref``, scores the answer, and
 writes one JSON line per session to ``<data_dir>/pilot/<run_id>/sessions.jsonl``.
 
+``vannus measure`` with ``client = "agent"`` (``vannus.agent_measure``) reuses
+the pieces below for its held-out sessions: the same command, prompt and
+isolation, a context server pinned to a release by the operator, and the
+same per-session record.
+
+Each run reads the client's version once (``<agent_cli> --version``) and
+stores it in every session record.
+
 ``--dry-run`` prints the server commands, every session's exact argument list,
 environment additions and prompt, and changes nothing: no process is started,
 no store is opened, no work ref is issued.
@@ -56,7 +64,7 @@ from vannus.bench.server import read_answers
 from vannus.client.runner import passes
 from vannus.config import Config
 from vannus.errors import ConfigError, ValidationError
-from vannus.server.auth import LocalAuth
+from vannus.server.auth import EVAL_TEAM, LocalAuth
 from vannus.server.mcp_app import DEFAULT_PORT as CONTEXT_DEFAULT_PORT
 from vannus.server.mcp_app import HOST
 
@@ -112,6 +120,9 @@ class SessionPlan:
     cwd: Path
     prompt: str
     argv: list[str]
+    arm: str | None = None       # measurement only: baseline | release
+    release: str | None = None   # measurement only: the release the context server is pinned to
+    repeat: int | None = None    # measurement only: 1..runs_per_task
 
 
 @dataclass
@@ -231,14 +242,21 @@ def build_command(agent_cli: str, model: str, mcp_config_path: Path, prompt: str
     return argv
 
 
-def server_commands(cfg: Config, opts: PilotOptions, answers_path: Path) -> dict[str, list[str]]:
+def server_commands(cfg: Config, opts: PilotOptions, answers_path: Path,
+                    release: str | None = None) -> dict[str, list[str]]:
+    """The two server processes. ``release`` pins the context server to one
+    release (``vannus serve --release``, an operator option); without it the
+    server reads ``stable``."""
     base = [sys.executable, "-m", "vannus.cli"]
     if opts.config_path:
         base += ["--config", str(opts.config_path)]
     base += ["--data-dir", str(cfg.data_path)]
+    context = base + ["serve", "--port", str(opts.context_port), "--note-preview", "none"]
+    if release:
+        context += ["--release", release]
     return {
         "bench": base + ["bench-serve", "--port", str(opts.bench_port), "--answers", str(answers_path)],
-        "context": base + ["serve", "--port", str(opts.context_port), "--note-preview", "none"],
+        "context": context,
     }
 
 
@@ -400,13 +418,93 @@ def _iso(ts: datetime) -> str:
     return iso(ts)
 
 
+def read_client_version(launch: Launcher, agent_cli: str, cwd: Path, env: dict) -> str | None:
+    """``<agent_cli> --version``, read once per run (no model is called). The
+    first line of its output, or ``None`` if it gave none."""
+    cwd.mkdir(parents=True, exist_ok=True)
+    res = launch([agent_cli, "--version"], cwd, env, 60.0)
+    lines = [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()]
+    return lines[0][:200] if lines and not res.timed_out and res.returncode in (0, None) else None
+
+
+def run_sessions(sessions: list[SessionPlan], launch: Launcher, env: dict, timeout: float) -> list[dict]:
+    """Run sessions one after the other; each writes ``stdout.json`` and
+    ``stderr.txt`` next to its empty working directory."""
+    raw: list[dict] = []
+    for s in sessions:
+        s.cwd.mkdir(parents=True, exist_ok=True)
+        started = utc_now()
+        t0 = time.monotonic()
+        res = launch(s.argv, s.cwd, env, timeout)
+        wall = time.monotonic() - t0
+        ended = utc_now()
+        out_dir = s.cwd.parent
+        (out_dir / "stdout.json").write_text(res.stdout, encoding="utf-8")
+        (out_dir / "stderr.txt").write_text(res.stderr, encoding="utf-8")
+        raw.append({"plan": s, "res": res, "started": started, "ended": ended, "wall": wall})
+    return raw
+
+
+def session_record(r: dict, answers: list[dict], run_id: str, opts: PilotOptions, requester: str,
+                   client_version: str | None) -> tuple[dict, dict | None]:
+    """One session's record, and its input for the usage ingest (or ``None``
+    when the client printed no usable result)."""
+    from vannus.harvest.client_output import parse_result, session_usage
+
+    s, res = r["plan"], r["res"]
+    failures: list[str] = []
+    if res.timed_out:
+        failures.append(f"timed out after {opts.timeout_seconds:g} s")
+    elif res.returncode not in (0, None):
+        failures.append(f"exit code {res.returncode}")
+    result, usage, parse_error, ingest = None, None, None, None
+    try:
+        result = parse_result(res.stdout)
+        usage = session_usage(result)
+    except ValidationError as exc:
+        parse_error = str(exc)
+        failures.append(f"no usage: {exc}")
+    if usage is not None:
+        if usage.is_error:
+            failures.append(f"client reported an error ({usage.subtype})")
+        if usage.permission_denials:
+            failures.append(f"{usage.permission_denials} tool call(s) denied")
+        ingest = {"result": result, "requester": requester, "work_ref": s.work_ref,
+                  "event_time": r["ended"], "model_hint": opts.model}
+    answer, linked = _answer_for(answers, s.task.task_id, s.work_ref, r["started"], r["ended"])
+    if answer is None:
+        failures.append("no answer recorded")
+    record = {
+        "run_id": run_id, "task_id": s.task.task_id, "model": opts.model, "client_version": client_version,
+        "work_ref": s.work_ref,
+        "started_at": _iso(r["started"]), "ended_at": _iso(r["ended"]), "wall_seconds": round(r["wall"], 3),
+        "exit_code": res.returncode, "timed_out": res.timed_out, "parse_error": parse_error,
+        "usage": asdict(usage) if usage else None,
+        "answer": answer, "answer_linked_by": linked,
+        "passed": passes(answer, s.task.expected, s.task.output_unit),
+        "failures": failures,
+    }
+    if s.arm is not None:
+        record.update(arm=s.arm, release_id=s.release, repeat=s.repeat)
+    return record, ingest
+
+
+def search_gaps_between(store, start: datetime, end: datetime) -> int:
+    """Searches that logged a gap between ``start`` and ``end`` (inclusive),
+    leaving out the evaluation team's calls (gate and measurement traffic)."""
+    return int(store.scalar(
+        "SELECT COUNT(*) FROM {catalog}.harvest.context_call WHERE tool = 'search_context' AND outcome = 'gap' "
+        "AND called_at >= ? AND called_at <= ? AND (team IS NULL OR team <> ?)",
+        [utc_now(start), utc_now(end), EVAL_TEAM]) or 0)
+
+
 def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
               start_servers: bool = True) -> dict:
     """Run the pilot; returns the summary that is also written as ``summary.json``.
 
     ``launcher`` replaces the CLI in tests (a stub, never a model); with
     ``start_servers=False`` the caller provides the servers."""
-    from vannus.harvest.client_output import ingest_client_output, parse_result, session_usage
+    from vannus.harvest.client_output import ingest_client_output
     from vannus.store import open_store
 
     if cfg.note_preview != "none":
@@ -429,6 +527,7 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
     (plan.run_dir / "plan.txt").write_text(format_dry_run(plan), encoding="utf-8")
     launch = launcher or subprocess_launcher
     env = {**os.environ, **plan.env_additions}
+    version = read_client_version(launch, opts.agent_cli or "claude", plan.run_dir / "version", env)
 
     raw: list[dict] = []
     ports = {"bench": opts.bench_port, "context": opts.context_port}
@@ -436,17 +535,7 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
     try:
         if servers:
             servers.__enter__()
-        for s in plan.sessions:
-            s.cwd.mkdir(parents=True, exist_ok=True)
-            started = utc_now()
-            t0 = time.monotonic()
-            res = launch(s.argv, s.cwd, env, opts.timeout_seconds)
-            wall = time.monotonic() - t0
-            ended = utc_now()
-            out_dir = s.cwd.parent
-            (out_dir / "stdout.json").write_text(res.stdout, encoding="utf-8")
-            (out_dir / "stderr.txt").write_text(res.stderr, encoding="utf-8")
-            raw.append({"plan": s, "res": res, "started": started, "ended": ended, "wall": wall})
+        raw = run_sessions(plan.sessions, launch, env, opts.timeout_seconds)
     finally:
         if servers:
             servers.stop()
@@ -455,38 +544,10 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
     records: list[dict] = []
     ingest_inputs: list[dict] = []
     for r in raw:
-        s, res = r["plan"], r["res"]
-        failures: list[str] = []
-        if res.timed_out:
-            failures.append(f"timed out after {opts.timeout_seconds:g} s")
-        elif res.returncode not in (0, None):
-            failures.append(f"exit code {res.returncode}")
-        result, usage, parse_error = None, None, None
-        try:
-            result = parse_result(res.stdout)
-            usage = session_usage(result)
-        except ValidationError as exc:
-            parse_error = str(exc)
-            failures.append(f"no usage: {exc}")
-        if usage is not None:
-            if usage.is_error:
-                failures.append(f"client reported an error ({usage.subtype})")
-            if usage.permission_denials:
-                failures.append(f"{usage.permission_denials} tool call(s) denied")
-            ingest_inputs.append({"result": result, "requester": principal.name, "work_ref": s.work_ref,
-                                  "event_time": r["ended"], "model_hint": opts.model})
-        answer, linked = _answer_for(answers, s.task.task_id, s.work_ref, r["started"], r["ended"])
-        if answer is None:
-            failures.append("no answer recorded")
-        records.append({
-            "run_id": plan.run_id, "task_id": s.task.task_id, "model": opts.model, "work_ref": s.work_ref,
-            "started_at": _iso(r["started"]), "ended_at": _iso(r["ended"]), "wall_seconds": round(r["wall"], 3),
-            "exit_code": res.returncode, "timed_out": res.timed_out, "parse_error": parse_error,
-            "usage": asdict(usage) if usage else None,
-            "answer": answer, "answer_linked_by": linked,
-            "passed": passes(answer, s.task.expected, s.task.output_unit),
-            "failures": failures,
-        })
+        rec, ingest = session_record(r, answers, plan.run_id, opts, principal.name, version)
+        records.append(rec)
+        if ingest:
+            ingest_inputs.append(ingest)
 
     store = open_store(cfg)
     try:
@@ -494,9 +555,7 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
             if ingest_inputs else None
         for rec in records:
             rec.update(_notes_and_gaps(store, rec["work_ref"]))
-        search_gaps = int(store.scalar(
-            "SELECT COUNT(*) FROM {catalog}.harvest.context_call WHERE tool = 'search_context' AND outcome = 'gap' "
-            "AND called_at >= ?", [raw[0]["started"]] if raw else [utc_now()]) or 0)
+        search_gaps = search_gaps_between(store, raw[0]["started"], raw[-1]["ended"]) if raw else 0
     finally:
         store.close()
 
@@ -504,6 +563,7 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
         for rec in records:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = _summary(plan, opts, records, usage_report, search_gaps)
+    summary["client_version"] = version
     (plan.run_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n",
                                                 encoding="utf-8")
     return summary
@@ -562,4 +622,5 @@ def _summary(plan: PilotPlan, opts: PilotOptions, records: list[dict], usage_rep
 
 __all__ = ["PilotOptions", "LaunchResult", "plan_pilot", "format_dry_run", "run_pilot", "build_command",
            "build_prompt", "mcp_config", "select_tasks", "resolve_agent_cli", "read_skill", "ALLOWED_TOOLS",
-           "MAX_SESSIONS"]
+           "MAX_SESSIONS", "SessionPlan", "Servers", "read_client_version", "run_sessions", "session_record",
+           "search_gaps_between", "server_commands", "subprocess_launcher"]

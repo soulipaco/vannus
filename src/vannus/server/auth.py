@@ -19,6 +19,10 @@ from vannus.store import read_package_text
 class Principal:
     name: str
     roles: list[str] = field(default_factory=list)
+    team: str | None = None
+
+
+EVAL_TEAM = "evaluation"  # the team of the evaluation principal (gate and measurement traffic)
 
 
 class LocalAuth:
@@ -26,7 +30,8 @@ class LocalAuth:
         self.cfg = cfg
         raw = yaml.safe_load(read_package_text("vannus.estate", "principals.yml")) or {}
         self._principals = {
-            token: Principal(entry["principal"], list(entry.get("roles") or [])) for token, entry in raw.items()
+            token: Principal(entry["principal"], list(entry.get("roles") or []), entry.get("team"))
+            for token, entry in raw.items()
         }
         grants = yaml.safe_load(read_package_text("vannus.estate", "grants.yml")) or {}
         self._grants = {role: list(schemas or []) for role, schemas in grants.items()}
@@ -46,8 +51,11 @@ class LocalAuth:
         return out
 
     def team(self, principal: Principal) -> str:
-        """The smallest unit stored with usage and notes: the principal's first
-        role. No person is ever stored in ``harvest``."""
+        """The smallest unit stored with usage and notes: the principal's
+        ``team`` from ``principals.yml``, else its first role. No person is
+        ever stored in ``harvest``."""
+        if principal.team:
+            return principal.team
         return principal.roles[0] if principal.roles else "unassigned"
 
     def principal_names(self) -> set[str]:
@@ -64,4 +72,4 @@ def pseudonym(key: bytes, *parts: str) -> str:
     return hmac.new(key, "|".join(parts).encode("utf-8"), hashlib.sha256).hexdigest()[:16]
 
 
-__all__ = ["LocalAuth", "Principal", "pseudonym"]
+__all__ = ["LocalAuth", "Principal", "pseudonym", "EVAL_TEAM"]

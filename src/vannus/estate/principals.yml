@@ -1,4 +1,7 @@
 # Bearer token -> principal and roles (DESIGN §7.8). Tokens are synthetic test values.
+# team: what context calls and notes are recorded under; default the first role. The
+# evaluation principal has its own, so gate and measurement traffic stays out of session
+# statistics and out of the loop's signals.
 tok-analyst: {principal: analyst1, roles: [analyst]}
 tok-finance: {principal: finance1, roles: [analyst, finance]}
-tok-eval:    {principal: evaluator, roles: [analyst]}
+tok-eval:    {principal: evaluator, roles: [analyst], team: evaluation}

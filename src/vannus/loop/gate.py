@@ -1,6 +1,7 @@
 """The gate (DESIGN §5 steps 3–4, §7.5).
 
-Automatic checks: valid kinds and predicates (``invalid_type``), every
+Automatic checks: each fact's shape fits its predicate (``invalid_type``, the
+validator ``submit_note`` uses, ``vannus.ontology.shapes``), every
 subject known (``unknown_subject``) and live (``subject_not_live``), the
 check passes (``check_failed``), no same-domain contradiction with a served
 fact (``contradiction``), the redactor finds nothing (``personal_data``).
@@ -28,14 +29,8 @@ from vannus.errors import ValidationError
 from vannus.harvest.redact import redact
 from vannus.loop import facts as F
 from vannus.loop.review import current_proposal
-from vannus.ontology.graph import (
-    PREDICATES,
-    kind_of,
-    live_columns,
-    parse_edge_id,
-    subject_state,
-    table_of,
-)
+from vannus.ontology.graph import live_columns, subject_state
+from vannus.ontology.shapes import shape_error
 from vannus.ontology.verify import run_check
 from vannus.server.auth import LocalAuth
 from vannus.server.tools import ContextServer
@@ -54,30 +49,8 @@ class GateResult:
 
 
 def _type_ok(store, f: dict) -> bool:
-    p, about, value = f["predicate"], f["about"], f["value"]
-    kinds = [kind_of(a) for a in about]
-    if p not in PREDICATES:
-        return False
-    if p == "unit":
-        return all(k == "Column" for k in kinds)
-    if p == "superseded_by":
-        return kinds == ["Table"] and kind_of(value) == "Table" and value != about[0] \
-            and subject_state(store, value) == "live"
-    if p == "unique_key":
-        tables = [a for a in about if kind_of(a) == "Table"]
-        cols = [a for a in about if kind_of(a) == "Column"]
-        if len(tables) != 1 or len(tables) + len(cols) != len(about):
-            return False
-        return all(table_of(c) == tables[0] for c in cols)
-    if p == "join_role":
-        if len(about) != 1 or kinds[0] != "Edge" or value != "filter_only":
-            return False
-        parsed = parse_edge_id(about[0])
-        metric = (f.get("qualifiers") or {}).get("metric")
-        return bool(parsed) and parsed[1] == "JOINS_WITH" and (metric is None or kind_of(metric) == "Metric")
-    if p == "soft_delete_column":
-        return kinds == ["Table"]
-    return False  # pragma: no cover
+    """The claim-shape validator ``submit_note`` uses too (decision #26)."""
+    return shape_error(f, lambda t: subject_state(store, t) == "live") is None
 
 
 def _personal(f: dict) -> bool:

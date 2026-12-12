@@ -2,7 +2,7 @@
 
 Vannus turns governed coding-agent usage on Databricks into a self-improving knowledge layer: it collects a team's artefacts into a typed graph, serves it to agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved facts. The name is the Roman winnowing fan, which separates grain from chaff.
 
-**Maturity: prototype, phase 1a; phase 1b pieces built, not run with a model.** The model-free loop runs locally on a synthetic estate; the planner, the reviewer, the bench server and the estate are emulated (see the README's maturity table).
+**Maturity: prototype, phase 1a; phase 1b pilot run with a model (5 sessions, `docs/PILOT.md`); full run not executed.** The model-free loop runs locally on a synthetic estate; the planner, the reviewer, the bench server and the estate are emulated (see the README's maturity table).
 
 ## Who writes where
 
@@ -28,5 +28,5 @@ The contract test treats the package as a black box, through the public interfac
 - `uv sync`, then `uv run pytest tests/unit` (no network needed after the first sync) and `uv run vannus demo`.
 - The specification is §7 of the coordinating repository's `design/DESIGN.md`. Names, arguments, return shapes, errors and ids in §7.5–§7.8 are a contract with `tests/contract/`; do not change them without a design decision.
 - The planner (`src/vannus/client/planner.py`) stays pure: it imports nothing from `vannus`, never sees `expected` or `depends_on`, and never branches on `task_id`. A unit test checks this.
-- Never run `vannus pilot` without `--dry-run`, or start `claude` in a test, unless the owner approved that run with a named model. Tests replace the CLI with a stub.
+- Never run `vannus pilot`, or `vannus measure` with a plan whose `client` is `agent`, without `--dry-run`, or start `claude` in a test, unless the owner approved that run with a named model. Tests replace the CLI with a stub.
 - `docs/EVIDENCE.md` is written by `vannus demo` only; never edit numbers in it by hand. `docs/PRIVACY.md` must list every table of the DDL (a unit test checks this).

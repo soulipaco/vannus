@@ -8,6 +8,12 @@ true``. Phase 1a calls tools in process; phase 1b runs this app over
 Streamable HTTP (``vannus serve``), and a unit test drives it with the MCP
 SDK's own HTTP client.
 
+``vannus serve --release <id>`` pins the release every call reads to one the
+operator chose when starting the server (DESIGN §6.2, §7.11 item 11): the
+measurement's baseline arm runs against a server started on the genesis
+release. No tool argument can choose a release or channel; ``ContextServer``
+refuses them.
+
 Uses the ``mcp`` package (v2: ``mcp.server.mcpserver.MCPServer``).
 """
 
@@ -41,15 +47,20 @@ def _token(ctx: Any) -> str | None:
     return None
 
 
-def build_app(store: Store, cfg: Config):
-    """An ``MCPServer`` exposing the four tools."""
+def build_app(store: Store, cfg: Config, release: str | None = None):
+    """An ``MCPServer`` exposing the four tools, on ``stable``, or on the
+    release ``release`` when the operator pinned one (``ValidationError`` if it
+    does not exist)."""
     server = ContextServer(store, cfg, LocalAuth(cfg))
+    target = server.view(f"release:{release}") if release else server
+    if release:
+        target.check()
     app = MCPServer(name="vannus", instructions="Approved and observed knowledge about the data estate. "
                                                 "Identity comes from your connection; arguments never name a user.")
 
     def forward(tool: str, args: dict, ctx: Context) -> dict:
         try:
-            return server.call(tool, {k: v for k, v in args.items() if v is not None}, _token(ctx))
+            return target.call(tool, {k: v for k, v in args.items() if v is not None}, _token(ctx))
         except ValidationError as exc:
             return {"status": "invalid", "error": str(exc)}
 
@@ -92,13 +103,16 @@ HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 
 
-def serve(cfg: Config, port: int = DEFAULT_PORT) -> None:  # pragma: no cover - runs until stopped
-    """Streamable HTTP on ``127.0.0.1:<port>/mcp``. The store must exist
-    (``vannus estate build``, ``vannus init``, ``vannus extract``). The estate
-    is attached read-only, so ``vannus bench-serve`` can open it too."""
+def serve(cfg: Config, port: int = DEFAULT_PORT, release: str | None = None) -> None:  # pragma: no cover
+    """Streamable HTTP on ``127.0.0.1:<port>/mcp``, until stopped. The store must
+    exist (``vannus estate build``, ``vannus init``, ``vannus extract``). The
+    estate is attached read-only, so ``vannus bench-serve`` can open it too.
+    ``release`` pins the served release (operator option, §7.11 item 11)."""
     store = open_store(cfg, estate_read_only=True)
-    app = build_app(store, cfg)
-    print(f"vannus context server on http://{HOST}:{port}/mcp (note_preview = {cfg.note_preview})", flush=True)
+    app = build_app(store, cfg, release=release)
+    served = f"release {release}" if release else "stable"
+    print(f"vannus context server on http://{HOST}:{port}/mcp (serving {served}, "
+          f"note_preview = {cfg.note_preview})", flush=True)
     app.run(transport="streamable-http", host=HOST, port=port)
 
 

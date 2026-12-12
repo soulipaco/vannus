@@ -38,6 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=8765)
     s.add_argument("--note-preview", choices=["client_prompt", "none"],
                    help="override note_preview from the configuration")
+    s.add_argument("--release", help="operator option: serve this release id instead of stable (for a "
+                                     "measurement's baseline arm); clients can never choose one")
     bs = sub.add_parser("bench-serve", help="run the bench server (emulated SQL tools; MCP on 127.0.0.1)")
     bs.add_argument("--port", type=int, default=8766)
     bs.add_argument("--max-rows", type=int, default=200)
@@ -97,6 +99,19 @@ def _parser() -> argparse.ArgumentParser:
 
     m = sub.add_parser("measure", help="measure held-out tasks under a fixed plan")
     m.add_argument("--plan", required=True)
+    ma = m.add_argument_group("client = agent (phase 1b): headless Claude Code sessions in two arms")
+    ma.add_argument("--model", help="model id passed to the client (required for client = agent)")
+    ma.add_argument("--dry-run", action="store_true", help="print every planned session and the total; run nothing")
+    ma.add_argument("--agent-cli", help="path of the Claude Code CLI (default: agent_cli, $VANNUS_AGENT_CLI, PATH)")
+    ma.add_argument("--plugin-dir", help="plugin directory with skills/vannus/SKILL.md")
+    ma.add_argument("--max-turns", type=int, default=20)
+    ma.add_argument("--timeout", type=float, default=600.0, help="seconds per session before it is stopped")
+    ma.add_argument("--context-port", type=int, default=8765)
+    ma.add_argument("--bench-port", type=int, default=8766)
+    ma.add_argument("--max-budget-usd", type=float, help="passed to the client as --max-budget-usd")
+    ma.add_argument("--run-id", help="name of the run directory (default: timestamp)")
+    ma.add_argument("--token-in-config", action="store_true",
+                    help="write the synthetic evaluation token into the run's mcp.json")
 
     d = sub.add_parser("demo", help="run behaviours 2-18 of DESIGN §7.9 and write docs/EVIDENCE.md")
     d.add_argument("--data-dir", help="empty directory for the run (default: <data_dir>/demo)")
@@ -117,7 +132,7 @@ def run(argv: list[str] | None = None) -> int:
         overrides["data_dir"] = args.data_dir
     if args.cmd == "serve" and args.note_preview:
         overrides["note_preview"] = args.note_preview
-    if args.cmd == "pilot":
+    if args.cmd in ("pilot", "measure"):
         # A headless run denies a tool flagged for user interaction (DESIGN §3.4),
         # and its usage comes from the client's own output.
         overrides.update(note_preview="none", usage_source="client_output")
@@ -143,7 +158,7 @@ def run(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         from vannus.server.mcp_app import serve
 
-        serve(cfg, port=args.port)
+        serve(cfg, port=args.port, release=args.release)
         return 0
 
     if args.cmd == "bench-serve":
@@ -172,6 +187,16 @@ def run(argv: list[str] | None = None) -> int:
             return 0
         _print(run_pilot(cfg, opts))
         return 0
+
+    if args.cmd == "measure":
+        from vannus.loop.measure import read_plan
+
+        plan, _digest = read_plan(args.plan)
+        if plan["client"] == "agent":
+            return _measure_agent(cfg, args)
+        if args.dry_run:
+            print("error: --dry-run applies to plans with client = 'agent'", file=sys.stderr)
+            return 2
 
     store = _store(cfg)
     try:
@@ -255,6 +280,33 @@ def run(argv: list[str] | None = None) -> int:
             _print(measure(store, cfg, args.plan))
     finally:
         store.close()
+    return 0
+
+
+def _measure_agent(cfg, args) -> int:
+    from vannus.agent_measure import dry_run, run_agent_measure
+    from vannus.pilot import PilotOptions, resolve_agent_cli
+
+    if not args.model:
+        print("error: --model is required for a plan with client = 'agent'", file=sys.stderr)
+        return 2
+    from vannus.loop.measure import read_plan
+
+    plan, _digest = read_plan(args.plan)
+    opts = PilotOptions(
+        tasks=tuple(plan["tasks"]), model=args.model, agent_cli=resolve_agent_cli(cfg, args.agent_cli),
+        plugin_dir=Path(args.plugin_dir) if args.plugin_dir else None,
+        max_turns=args.max_turns, timeout_seconds=args.timeout, context_port=args.context_port,
+        bench_port=args.bench_port, max_budget_usd=args.max_budget_usd, run_id=args.run_id,
+        config_path=args.config, token_in_config=args.token_in_config,
+    )
+    if args.dry_run:
+        print(dry_run(cfg, args.plan, opts))
+        if not opts.agent_cli:
+            print("warning: no Claude Code CLI configured (agent_cli, VANNUS_AGENT_CLI or --agent-cli)",
+                  file=sys.stderr)
+        return 0
+    _print(run_agent_measure(cfg, args.plan, opts))
     return 0
 
 

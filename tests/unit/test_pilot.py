@@ -82,6 +82,13 @@ def test_skill_is_written_for_any_analyst():
     body = read_skill(PLUGIN).lower()
     for tool in ("search_context", "get_asset", "submit_note", "report_gap"):
         assert tool in body
+    # The shape table names every predicate; the agent sees the same names in
+    # the tool's schema, so they are no hint. Everything else stays trap-free.
+    from vannus.ontology.graph import PREDICATES
+
+    for p in PREDICATES:
+        assert f"| `{p}` |" in body, p
+    body = re.sub(r"\b(" + "|".join(PREDICATES) + r")\b", " ", body)
     for w in TRAP_WORDS + ("orders", "order_lines", "customers", "amount", "color", "region"):
         assert not re.search(rf"\b{re.escape(w)}", body), w
 
@@ -161,6 +168,9 @@ class StubAgent:
         self.calls: list[list[str]] = []
 
     def __call__(self, argv, cwd, env, timeout):
+        if argv[1:] == ["--version"]:
+            self.version_calls = getattr(self, "version_calls", 0) + 1
+            return LaunchResult(0, "9.9.9 (Claude Code stub)\n", "")
         self.calls.append(argv)
         assert Path(cwd).is_dir() and not any(Path(cwd).iterdir())
         assert env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
@@ -201,10 +211,12 @@ def test_pilot_end_to_end_with_stub_agent(tmp_path):
     summary = run_pilot(cfg, opts, launcher=stub)
 
     assert len(stub.calls) == 3 and all(c[0] == "stub-claude" for c in stub.calls)
+    assert stub.version_calls == 1 and summary["client_version"] == "9.9.9 (Claude Code stub)"
     run_dir = cfg.data_path / "pilot" / "run1"
     recs = {r["task_id"]: r for r in map(json.loads, (run_dir / "sessions.jsonl").read_text().splitlines())}
     p1, p4, p5 = recs["P1"], recs["P4"], recs["P5"]
 
+    assert {r["client_version"] for r in recs.values()} == {"9.9.9 (Claude Code stub)"}
     assert p1["answer"] == 3.0 and p1["passed"] and p1["answer_linked_by"] == "work_ref"
     assert (p1["notes"], p1["note_claims"], p1["reported_gaps"]) == (1, 1, 1)
     assert p1["usage"]["input_tokens"] == 100 and p1["usage"]["num_turns"] == 5 and p1["failures"] == []

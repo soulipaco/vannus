@@ -6,6 +6,11 @@ refuses a missing plan (``PlanMissing``), a plan whose file digest differs
 from the one recorded at its first run (``PlanChanged``) and a plan that
 lists a consumed held-out task (``HeldOutConsumed``). The arms are the
 genesis release (observed only) and ``stable``.
+
+This function runs the deterministic client. A plan with ``client = "agent"``
+runs real headless sessions through ``vannus.agent_measure`` (``vannus
+measure --plan … --model …``), which applies the same plan checks
+(``check_plan``) and needs the store closed while its servers run.
 """
 
 from __future__ import annotations
@@ -71,11 +76,13 @@ def mark_consumed(store, task_id: str, reason: str, now: datetime | None = None)
     store.execute("INSERT INTO {catalog}.loop.heldout_use VALUES (?, ?, ?)", [task_id, utc_now(now), reason])
 
 
-def measure(store, cfg: Config, plan_path: str | Path, client: str = "deterministic",
-            now: datetime | None = None) -> MeasureReport:
+def check_plan(store, plan_path: str | Path) -> tuple[dict, str, str, bool, dict]:
+    """The checks every measurement makes before it runs (behaviour 25):
+    ``PlanMissing``, ``PlanChanged``, held-out task ids only,
+    ``HeldOutConsumed``. Returns ``(plan, digest, key, recorded, heldout)``:
+    ``key`` is the plan's resolved path, ``recorded`` whether its digest was
+    stored at an earlier run, ``heldout`` the held-out tasks by id."""
     plan, digest = read_plan(plan_path)
-    if client != "deterministic" or plan["client"] != "deterministic":
-        raise ValidationError("phase 1a measures with the deterministic client only; 'agent' is phase 1b")
     key = str(Path(plan_path).resolve())
     recorded = store.query("SELECT plan_digest FROM {catalog}.loop.measure_plan WHERE plan_path = ?", [key])
     if recorded and recorded[0]["plan_digest"] != digest:
@@ -88,10 +95,25 @@ def measure(store, cfg: Config, plan_path: str | Path, client: str = "determinis
     used = sorted(set(plan["tasks"]) & consumed)
     if used:
         raise HeldOutConsumed(f"held-out task(s) already consumed: {used}")
+    return plan, digest, key, bool(recorded), heldout
+
+
+def record_plan(store, key: str, digest: str, ts: datetime) -> None:
+    """Store the plan's digest at its first run (later runs compare to it)."""
+    store.execute("INSERT INTO {catalog}.loop.measure_plan VALUES (?, ?, ?)", [key, digest, ts])
+
+
+def measure(store, cfg: Config, plan_path: str | Path, client: str = "deterministic",
+            now: datetime | None = None) -> MeasureReport:
+    plan, digest, key, recorded, heldout = check_plan(store, plan_path)
+    if client != "deterministic" or plan["client"] != "deterministic":
+        raise ValidationError("this function measures with the deterministic client; a plan with "
+                              "client = 'agent' runs with `vannus measure --plan FILE --model ID` "
+                              "(vannus.agent_measure.run_agent_measure)")
 
     ts = utc_now(now)
     if not recorded:
-        store.execute("INSERT INTO {catalog}.loop.measure_plan VALUES (?, ?, ?)", [key, digest, ts])
+        record_plan(store, key, digest, ts)
     server = ContextServer(store, cfg, LocalAuth(cfg))
     genesis = F.genesis_release(store)
     stable = F.current_release(store)
@@ -118,4 +140,4 @@ def measure(store, cfg: Config, plan_path: str | Path, client: str = "determinis
     return MeasureReport(n, runs, bp, rp, w2r, r2w)
 
 
-__all__ = ["measure", "mark_consumed", "MeasureReport", "read_plan"]
+__all__ = ["measure", "mark_consumed", "MeasureReport", "read_plan", "check_plan", "record_plan"]

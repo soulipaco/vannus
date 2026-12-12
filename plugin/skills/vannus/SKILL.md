@@ -29,6 +29,20 @@ Leave a note with `submit_note` when you learned something about the data that t
 - Put the work reference you were given in `work_ref`.
 - If what you learned fits none of the predicates, leave it as a gap in the note instead.
 
+Each predicate takes one shape. Ids are written as `get_asset` returns them; `<…>` marks a part you fill in.
+
+| Predicate | `about` holds | `value` | Example |
+|---|---|---|---|
+| `unit` | one or more column ids | the unit the column's numbers are stored in | `about: ["column:<catalog>.<schema>.<table>.<column>"]`, `value: "kg"` |
+| `superseded_by` | exactly one table id: the table no longer to use | the id of the table to use instead | `about: ["table:<catalog>.<schema>.<old table>"]`, `value: "table:<catalog>.<schema>.<new table>"` |
+| `unique_key` | exactly one table id, optionally with column ids of that same table | the bare name of the column that identifies one row of the table | `about: ["table:<catalog>.<schema>.<table>"]`, `value: "<column>"` |
+| `join_role` | exactly one `JOINS_WITH` edge id | `filter_only`: the other table only selects which rows of the edge's source table count, and is not joined in | `about: [<edge id>]`, `value: "filter_only"`, `qualifiers: {"metric": "metric:<name>"}`; the edge id is shown below the table |
+| `soft_delete_column` | exactly one table id | the bare name of the column whose set value marks a row as removed | `about: ["table:<catalog>.<schema>.<table>"]`, `value: "<column>"` |
+
+An edge id has the form `edge:table:<catalog>.<schema>.<from table>|JOINS_WITH|table:<catalog>.<schema>.<to table>`; copy it from the `edges` that `get_asset` returns.
+
+`qualifiers` may hold only `metric`, a metric id; `join_role` uses it to limit the role to one metric. Leave it empty otherwise. A claim that does not fit its shape comes back in `rejected_claims` with reason `invalid_shape` and a hint: correct it and send it again.
+
 Call `report_gap` when you needed something and Vannus did not have it, even if you then worked it out yourself. Include the work reference.
 
 Never put personal data, credentials or query results in a note or a gap. Your client may show you the note before it is sent.

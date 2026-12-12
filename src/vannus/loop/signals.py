@@ -22,6 +22,7 @@ from vannus.harvest.notes import note_claims, note_gaps
 from vannus.harvest.workref import issued_refs
 from vannus.ontology.graph import column_id, edge_id, live_columns, table_parts
 from vannus.ontology.verify import run_check
+from vannus.server.auth import EVAL_TEAM
 
 DESCRIPTOR_FIELDS = ("metric", "metric_rev", "sources", "join_key", "strategy", "row_filters", "unit_conversion")
 FIELD_TO_PREDICATE = {
@@ -213,7 +214,8 @@ def _gap_signals(store) -> list[Signal]:
             groups[sid] = Signal(sid, "gap", subject, None, missing, None, [], None, "open", [subject])
 
     for r in store.query(
-        "SELECT tool, query FROM {catalog}.harvest.context_call WHERE outcome = 'gap' ORDER BY called_at, call_id"
+        "SELECT tool, query FROM {catalog}.harvest.context_call WHERE outcome = 'gap' "
+        "AND (team IS NULL OR team <> ?) ORDER BY called_at, call_id", [EVAL_TEAM]
     ):
         if r["tool"] == "report_gap":
             rec = loads(r["query"], {}) or {}

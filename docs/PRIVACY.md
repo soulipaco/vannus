@@ -12,7 +12,7 @@ What Vannus stores at **level 1**, the only level phase 1 accepts (`harvest_leve
 
 **Pseudonyms.** `session_key` is HMAC-SHA-256 (first 16 hex) of the principal name and the UTC date, keyed by the environment variable named in `pseudonym_key_env` (default `VANNUS_PSEUDONYM_KEY`). Without that variable each server process uses a random key, so keys cannot be linked across processes. A pseudonym is still personal data (DESIGN §3.3 point 1).
 
-**Team.** Stored team = the principal's first role in `estate/principals.yml`. In a small team an aggregate can still point to one person.
+**Team.** Stored team = the principal's `team` in `estate/principals.yml` if it has one, else its first role. Only the synthetic evaluation principal has its own team (`evaluation`), so gate and measurement traffic is kept out of session statistics and of the loop's signals. In a small team an aggregate can still point to one person.
 
 Tests named below are in `tests/unit/` (implementation lane). Behaviour numbers refer to the contract test of DESIGN §7.9, written separately in `tests/contract/`.
 
@@ -41,7 +41,7 @@ Retention: `vannus.harvest.usage.apply_retention` deletes usage rows older than 
 |---|---|---|---|
 | context_call.call_id | Random id | no | `test_server.py::test_every_call_writes_one_row` |
 | context_call.session_key | HMAC pseudonym (see above) | pseudonym | same |
-| context_call.team | First role | aggregate | same |
+| context_call.team | Team (see above) | aggregate | same |
 | context_call.called_at | Call time | with session_key | same |
 | context_call.tool | Tool name | no | same |
 | context_call.query | `search_context`: the query, **redacted**; `get_asset`: the node id; `report_gap`: redacted JSON of subject, missing, work ref | free text, redacted | `test_server.py::test_queries_are_stored_redacted`; behaviour 24 |

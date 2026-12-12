@@ -21,11 +21,12 @@ from vannus.errors import ValidationError
 from vannus.harvest.redact import redact, redact_obj
 from vannus.loop import facts as F
 from vannus.ontology.graph import PHASE1_KINDS, PREDICATES, kind_of, parse_edge_id, subject_state, table_parts
+from vannus.ontology.shapes import shape_error
 from vannus.server.auth import LocalAuth, Principal, pseudonym
 from vannus.store import Store
 
 TOOLS = ("search_context", "get_asset", "report_gap", "submit_note")
-FORBIDDEN_ARGS = ("principal", "user", "role", "channel")
+FORBIDDEN_ARGS = ("principal", "user", "role", "channel", "release")
 PURPOSES = ("pipeline", "dashboard", "analysis", "genie_agent", "app", "debugging", "documentation", "review", "other")
 HOW_KNOWN = ("query_result", "error_message", "code", "documentation", "user_said")
 CLAIM_KEYS = {"about", "predicate", "value", "qualifiers", "domain", "statement", "how_known", "check_sql"}
@@ -70,7 +71,9 @@ TOOL_SCHEMAS: dict[str, dict] = {
         },
     },
     "submit_note": {
-        "description": "Leave a structured note about what you learned. The note is shown to you before it is sent.",
+        "description": ("Leave a structured note about what you learned. The note is shown to you before it is sent. "
+                        "Each predicate has a fixed claim shape; a claim that does not fit comes back in "
+                        "rejected_claims with reason invalid_shape and a hint, and can be sent again corrected."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -507,9 +510,9 @@ class ContextServer:
         out_gaps = [dict(g) for g in redacted["gaps"]]
         new_gaps = len(out_gaps)
         for i, c in enumerate(redacted["claims"]):
-            reason = self._claim_reason(c, visible)
+            reason, hint = self._claim_reason(c, visible)
             if reason is not None:
-                rejected.append({"index": i, "reason": reason})
+                rejected.append({"index": i, "reason": reason, **({"hint": hint} if hint else {})})
                 if reason == "unknown_subject":
                     out_gaps.append({"subject": c["about"][0], "missing": c["statement"][:300]})
                     new_gaps += 1
@@ -576,21 +579,27 @@ class ContextServer:
         if cs is not None and not isinstance(cs, str):
             raise ValidationError(f"claim {i}: check_sql must be a string")
 
-    def _claim_reason(self, c: dict, visible: Callable[[str], bool]) -> str | None:
+    def _claim_reason(self, c: dict, visible: Callable[[str], bool]) -> tuple[str | None, str | None]:
+        """(reason, hint) for a rejected claim, (None, None) for an accepted one."""
         about = c["about"]
         for a in about:
             if a.lower().startswith(PERSON_PREFIXES) or "[redacted:" in a:
-                return "about_person"
+                return "about_person", None
         if c["predicate"] not in PREDICATES:
-            return "unknown_predicate"
+            return "unknown_predicate", None
         if len(c["statement"]) > 300:
-            return "too_long"
+            return "too_long", None
         # Denied and absent look the same (DESIGN §6.2, §7.11 item 7): a subject
         # the caller cannot see is answered exactly like one that does not exist.
         for a in about:
             if not visible(a) or subject_state(self.store, a) != "live":
-                return "unknown_subject"
-        return None
+                return "unknown_subject", None
+        # The shape the gate checks too (§7.11 item 10, decision #26). Not
+        # stored, not a gap: the agent can send it again corrected.
+        hint = shape_error(c, lambda t: visible(t) and subject_state(self.store, t) == "live")
+        if hint is not None:
+            return "invalid_shape", hint
+        return None, None
 
 
 class ServerView:
@@ -602,6 +611,11 @@ class ServerView:
 
     def call(self, tool: str, args: dict | None, token: str | None) -> dict:
         return self.server._call(self.channel, tool, args, token)
+
+    def check(self) -> str:
+        """The release id this view serves; ``ValidationError`` if the release
+        or proposal does not exist."""
+        return self.server._snapshot(self.channel).release_id
 
 
 __all__ = ["ContextServer", "ServerView", "TOOLS", "TOOL_SCHEMAS"]
