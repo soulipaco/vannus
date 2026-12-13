@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - 2026-12-13
+## [0.1.0] - 2026-12-14
 
 The first public version: a prototype, closed as it stands.
 
@@ -18,6 +18,7 @@ The first public version: a prototype, closed as it stands.
 ### Fixed
 
 - Three deployment fixes found on the trial workspace: the wheel artifact name, `git` on Unity Catalog volumes, and the CLI's exit on success.
+- The knowledge repository's genesis README is written with LF, so release commit ids, and with them `docs/EVIDENCE.md`, are the same on every platform. Found by the first Linux CI run.
 - Unused imports and variables in `demo.py`, `loop/signals.py` and two unit tests.
 
 [0.1.0]: https://github.com/soulipaco/vannus/releases/tag/v0.1.0
