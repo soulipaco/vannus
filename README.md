@@ -1,126 +1,142 @@
+<!-- Hero banner (light and dark) goes here: made in the portfolio workspace's design step
+     (docs/VISUAL_STANDARD.md, docs/IMAGES_WITH_CODEX.md), files in docs/brand/. -->
+
 # Vannus
 
-A self-improving knowledge layer on top of governed coding-agent usage on Databricks. Vannus collects a team's artefacts into a typed graph, serves it to coding agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved, versioned facts. The name is the Roman winnowing fan, which separates grain from chaff. Personal portfolio project; all data is synthetic.
+<h3 align="center">Coding agents ask about what they don't know; a person answers once; every agent gets it right after that.</h3>
+<p align="center"><i>A gated knowledge layer for coding agents on Databricks, measured with real Claude Code sessions.</i></p>
 
-**Result (phase 1c, [`docs/RUN-1C.md`](docs/RUN-1C.md)):** on held-out tasks, Claude Sonnet 5.5 got **1 of 30** sessions right alone and **24 of 30** with answers to the questions it had raised: 8 of 10 tasks went from wrong to right, against a threshold of 4 fixed beforehand. This is a best case: the answers came from an emulated answerer that knew the right ones. An earlier run, learning only from what agents claimed, showed no gain ([`docs/RUN-1B.md`](docs/RUN-1B.md)). **The one-page summary, with what to take into a real system: [`docs/SUMMARY.md`](docs/SUMMARY.md).**
+<p align="center">
+  <a href="#quick-start"><b>Run the demo</b></a> ·
+  <a href="#results"><b>See the evidence</b></a>
+</p>
 
-**Maturity: prototype. Phase 1 done (1a, 1b, 1c), local, synthetic data. Phase 2 (Databricks) built and partly tried on a trial workspace, see below.** The loop runs end to end on a laptop. A deterministic model-free client and real headless Claude Code sessions (153 so far, one model, one client version) both exercise it. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+<p align="center">
+  <img alt="Status: prototype" src="https://img.shields.io/badge/status-prototype-1f5f8b?style=flat-square&labelColor=1e2a32">
+  <img alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-1f5f8b?style=flat-square&labelColor=1e2a32&logo=python&logoColor=white">
+  <img alt="416 offline tests passing" src="https://img.shields.io/badge/tests-416_passing-1f5f8b?style=flat-square&labelColor=1e2a32">
+  <img alt="Held-out sessions passed: 24 of 30 with answers, 1 of 30 without" src="https://img.shields.io/badge/held--out-1%2F30_%E2%86%92_24%2F30-1f5f8b?style=flat-square&labelColor=1e2a32">
+  <img alt="Databricks: prototype, partly tried" src="https://img.shields.io/badge/Databricks-partly_tried-1f5f8b?style=flat-square&labelColor=1e2a32&logo=databricks&logoColor=white">
+</p>
 
-## What phase 1a does
+AI coding agents write SQL against company data without knowing the unwritten rules: an amount stored in cents, a table that was replaced, a fiscal year that starts in August. Vannus serves agents what is known about each table through one MCP server and collects what they could not settle. A person answers each question once. The answer passes automatic checks and an approval, then becomes a versioned fact that every later agent receives. On a synthetic estate with six such traps, **Claude Sonnet 5.5 passed 1 of 30 held-out sessions alone and 24 of 30 with the answers to its own questions.** That is a best case: the answerer knew the right answers.
 
-1. **Estate and extraction.** A small DuckDB estate (`sales`, `finance`, `inventory`) with five planted traps: an amount stored in cents, a deprecated dimension, a non-unique join key, a join that fans out, soft-deleted rows. Extractors read its catalog, metric contracts, Git repository and SQL lineage into observed `node`/`edge` rows.
-2. **Context server.** Four tools, transport-free in process and over MCP: `search_context`, `get_asset`, `report_gap`, `submit_note`. Identity comes from the token; denied and absent look the same; every call is logged pseudonymously; every free-text string is redacted before storage.
-3. **Harvest.** Typed receipts from checks and reviews, structured notes, usage metadata at level 1 (no content). Everything links only through issued work refs.
-4. **Loop.** Signals → proposals (frozen bundles with a digest) → gate (automatic checks plus a replay with negative controls) → human approval bound to the digest → release (a commit in a local knowledge repository) → rollback, stop, verify, measure.
-5. **Deterministic client.** A pure planner turns a task and the served facts into SQL. The same benchmark tasks fail on the observed-only release and pass once the right facts are approved.
+## Quick start
 
-The specification is `design/DESIGN.md` §7 in the coordinating repository; this repository implements it.
-
-## Phase 1b pieces
-
-- **`vannus serve`**: the context server over Streamable HTTP on `127.0.0.1:8765/mcp`. The bearer token goes in the `Authorization` header. With `note_preview = "client_prompt"`, the listing of `submit_note` carries `_meta["anthropic/requiresUserInteraction"] = true`. `--release <id>` pins the release it serves (an operator option for a measurement's baseline arm); no tool argument can choose one.
-- **Claim shapes**: `submit_note` checks each claim against its predicate's shape with the validator the gate uses, and returns a malformed claim with reason `invalid_shape` and a hint (`vannus/ontology/shapes.py`).
-- **`vannus bench-serve`** (**emulated**), on `127.0.0.1:8766/mcp`, with two tools:
-  - `run_sql`: one read-only `SELECT` on a private copy of the estate tables the caller may see, with rows capped;
-  - `submit_answer`: records a task's number for scoring.
-
-  It stands in for the platform's SQL tools; the context server never runs SQL.
-- **`plugin/`**: `.mcp.json` for both servers (token from `VANNUS_TOKEN`) and `skills/vannus/SKILL.md`.
-- **`vannus ingest client-output`**: token counts from `claude -p --output-format json` into `usage_request`, level-1 columns only (`usage_source = "client_output"`).
-- **`vannus pilot --tasks P1,P4 --model <id> [--dry-run]`**: one isolated headless Claude Code session per practice task (at most five) against both servers. It writes one JSON line per session. `--dry-run` prints the commands and prompts and runs nothing.
-- **`vannus measure --plan FILE --model <id> [--dry-run]`** for a plan with `client = "agent"`: headless sessions on held-out tasks in two arms, against a context server pinned to the genesis release and one pinned to `stable`, `runs_per_task` times each. The plan's discipline is the deterministic client's (`PlanMissing`, `PlanChanged`, `HeldOutConsumed`). `--dry-run` prints every planned session and the total. The draft plan for the full run is [`bench/plan.full.toml`](bench/plan.full.toml).
-- **[`docs/NOTE_PREVIEW.md`](docs/NOTE_PREVIEW.md)**: the owner's procedure for the note-preview test.
-
-## Phase 1c: answering the agents' questions
-
-- **`vannus gap list` / `vannus gap answer`**: the open gaps, grouped by subject with how many sessions raised each. A person answers with a fact in the closed vocabulary, with "not an issue", or with "unknown". The answer records a role, never a name. A fact answer becomes an `answer` signal and takes the normal path: proposal, gates, approval bound to the digest, release. Nothing is published directly.
-- **Publish order and `subsumed`**: overlapping proposals publish in a fixed order (answers, corrections, checked claims, supported claims). A proposal made redundant by an earlier release is marked `subsumed`, not failed.
-- **`estate2`** (`--estate-set estate2`): a second synthetic estate whose six traps the data cannot reveal (unit, replaced table, fiscal calendar, hidden exclusion, code alias, metric definition), with a handbook only the answerer reads. Four predicates were added: `fiscal_year_start`, `excluded_values`, `value_alias`, `net_of`.
-- **Three-arm measurement**: `vannus measure` runs baseline, claims and answers arms, each pinned by the operator to a release ([`bench/plan.1c.toml`](bench/plan.1c.toml)). A baseline-only plan checks the headroom first ([`docs/HEADROOM-1C.md`](docs/HEADROOM-1C.md)).
-
-## Phase 2: Databricks (prototype, partly tried)
-
-Built:
-- a Databricks backend through the SQL Statement Execution API, beside DuckDB;
-- a bundle with two targets;
-- the context server as a Databricks App;
-- a Unity Catalog publisher (comments and tags);
-- Genie and dashboard extractors;
-- a Unity Gateway usage harvester.
-
-All of it is tested offline (416 tests); details in [`docs/DATABRICKS.md`](docs/DATABRICKS.md).
-
-Tried on a 14-day trial workspace (GCP), 2026-12-13:
-- **Claude Code through Unity Gateway on the owner's own Claude subscription works.** Its usage reaches `system.ai_gateway.usage` (`relayed = true`, `coding_agent = claude-code`). The harvester's projection maps those live rows.
-- **The bundle deploys** (jobs, App, schema, volume) after three fixes, in commit `53b8bd5`.
-- **Estate build and `init` ran on serverless jobs.**
-- **Not finished:**
-  - `extract` found 384 nodes on Databricks against about 46 locally, probably because it also reads system views. It sends one statement per row, so it was cancelled after 30 minutes.
-  - The harvest job ran but accepted 0 rows; not investigated.
-  - The App was deployed but never started.
-
-## Run it
-
-Needs Python ≥ 3.11 and [uv](https://docs.astral.sh/uv/).
+Local, no credentials. Needs Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 uv sync
 uv run vannus demo
 ```
 
-The demo runs behaviours 2–18 of the specification as one narrated sequence in an empty directory (default `.vannus/demo`), checks each one and writes [`docs/EVIDENCE.md`](docs/EVIDENCE.md). It uses a fixed clock, so a second run writes the same file. Other commands:
+The demo builds the synthetic estate in an empty folder (`.vannus/demo`) and walks through the loop step by step: extract, serve, harvest, propose, gate, approve, release, roll back. It checks each step and writes [`docs/EVIDENCE.md`](docs/EVIDENCE.md). The clock is fixed, so a second run writes the same file.
 
 ```powershell
-uv run pytest tests/unit
-uv run vannus --help
+uv run pytest tests/unit      # tests
+uv run vannus --help          # every command
 ```
 
-Configuration is `vannus.toml` (see [`vannus.example.toml`](vannus.example.toml)); the Unity Catalog catalog name is configuration, default `ai_hub`, environment variable `VANNUS_CATALOG`.
+The Databricks path (backend, bundle, App) is in [`docs/DATABRICKS.md`](docs/DATABRICKS.md). It needs a workspace and a CLI profile. Configuration comes from `vannus.toml` ([`vannus.example.toml`](vannus.example.toml)) or environment variables; the Unity Catalog catalog name is configurable, default `ai_hub`.
 
-## Maturity
+<!-- "A look inside": a 2×2 table of real outputs (a gap list, a gated proposal, a release diff,
+     the run-1C chart), made in the design step with alt text. -->
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Agent asks the<br/>context server] -->|gets the facts<br/>it may see| B[Agent answers<br/>the task]
+  A -->|cannot settle it| C[Gap recorded]
+  C --> D[A person answers<br/>once, by role]
+  D --> E[Automatic gates<br/>and a replay]
+  E --> F[Approval bound<br/>to the proposal's digest]
+  F --> G[New release<br/>of facts]
+  G --> A
+```
+
+1. **Extract.** The estate's catalog, metric contracts, Git repository and SQL lineage become a typed graph of observed nodes and edges.
+2. **Serve.** Four MCP tools: `search_context`, `get_asset`, `report_gap`, `submit_note`. Identity comes from the token, and every free-text string is redacted before it is stored.
+3. **Harvest.** Checks, reviews, notes, and usage at level 1: counts, models and tokens, never prompt or response content.
+4. **Loop.** Signals become proposals: frozen bundles with a content digest. Each proposal passes automatic checks and a replay with negative controls, then a human approval tied to that digest. It is released as a commit in a knowledge repository, which can be rolled back, stopped and verified.
+5. **Publish.** Approved facts go to Unity Catalog as table and column comments and tags (adapter built, tried offline only).
+
+## Results
+
+| Run | What it tested | Result | Source |
+|---|---|---|---|
+| 1C, estate 2 | Six traps the data cannot reveal; 90 held-out Claude Code sessions in three arms | Baseline **1 of 30**, claims **0 of 30**, answers **24 of 30**. **8 of 10 tasks** moved from fail to pass, against a threshold of 4 fixed before the run | [`docs/RUN-1C.md`](docs/RUN-1C.md) |
+| 1B, estate 1 | Learning only from what agents claimed; 36 held-out sessions | No gain: the agent solved alone every trap the data could reveal | [`docs/RUN-1B.md`](docs/RUN-1B.md) |
+| Unity Gateway | Claude Code routed through a Databricks workspace on the owner's own Claude subscription | Two usage rows in `system.ai_gateway.usage` (`relayed = true`, `coding_agent = claude-code`), mapped by the harvester | [`docs/DATABRICKS.md`](docs/DATABRICKS.md) |
+
+The lesson for a real system: agents raise the right questions (5 of the 6 traps came back as gaps), but they rarely write their findings down. Answers from a person carried the gain; the agents' own claims did not. The one-page version, with what to take into a work setting: [`docs/SUMMARY.md`](docs/SUMMARY.md).
+
+## Honest by design
+
+- **Synthetic only.** Both estates, all tokens and all people are made up. No real catalog, company or person is involved.
+- **The 24 of 30 is an upper bound.** The five answers came from the orchestrating agent reading the answer handbook, standing in for a domain owner. No real person has answered a gap yet.
+- **One model, one client version.** Claude Sonnet 5.5 in Claude Code 2.1.346. The reviewer in the runs is scripted and labelled as such.
+- **Databricks is partly tried.** On a 14-day trial workspace (GCP), on 2026-12-13:
+  - **worked:** the Claude Code to Unity Gateway route on the owner's subscription, and the usage rows it produced;
+  - **ran:** the bundle deployed after three fixes, and the estate build and `init` ran on serverless jobs;
+  - **did not finish:**
+    - `extract` found 384 nodes against about 46 locally and sends one statement per row, so it was cancelled after 30 minutes;
+    - the harvest job accepted 0 rows (not investigated);
+    - the App was deployed but never started.
+
+  The trial was cleaned afterwards.
+- **Not claimed:** any production readiness, any result on real data, or that the Unity Catalog publisher and the Genie and dashboard readers work against a live workspace. They are tested offline only.
+
+<details>
+<summary><b>Maturity, part by part</b></summary>
 
 | Part | Status | Note |
 |---|---|---|
-| Store, extraction, context server, harvest ingestion, loop, CLI | prototype | Runs locally on DuckDB; unit-tested |
-| Estate | **emulated** | Synthetic, hand-specified, with planted traps; no real catalog |
-| Planner (client) | **emulated** | Deterministic and model-free; used by the gates' replays; real agents are measured separately |
-| Reviewer | **emulated** | Runs and the demo approve as a script, labelled so; a person approves through `vannus review` |
-| Usage source | emulated | Fixture files, or the client's own output in phase 1b; the gateway's usage table is phase 2 |
-| MCP transport | prototype | `vannus serve` (Streamable HTTP on localhost), tested over HTTP with the MCP SDK's client; used by Claude Code 2.1.346 in the pilot |
-| Note preview in the client | executed by the owner | `docs/NOTE_PREVIEW.md`: prompt on every call in manual mode, also with the tool pre-approved; no prompt seen in auto mode |
-| Bench server | **emulated** | Stands in for the platform's SQL tools |
-| Usage from client output | prototype | Parser written against the documented result fields; the fields were present in the pilot's five sessions (Claude Code 2.1.346) |
-| Plugin, pilot runner | prototype, **pilot run** | Five sessions with a real model on practice tasks (`docs/PILOT.md`) |
-| Measurement with an agent (`vannus measure`, `client = "agent"`) | executed | `docs/RUN-1B.md` (36 held-out sessions, no gain); `docs/HEADROOM-1C.md` (10); `docs/RUN-1C.md` (90, three arms, `min_gain` met); one model, emulated reviewer |
-| Gap answering (`vannus gap`) | prototype, **executed with an emulated answerer** | Five answers in run 1c, given by the orchestrator from the handbook; no real person has answered yet |
-| Estate 2 | **emulated** | Synthetic, six traps the data cannot reveal; handbook for the answerer only |
-| Publisher adapters (Unity Catalog, Genie) | design | Interface only (`vannus/publish/base.py`) |
-| Databricks backend | not built | Phase 2 |
+| Store, extraction, context server, harvest, loop, CLI | prototype | Runs locally on DuckDB; tested |
+| Estates 1 and 2 | **emulated** | Synthetic, hand-specified, with planted traps |
+| Planner (deterministic client) | **emulated** | Model-free; used by the gates' replays. Real agents are measured separately |
+| Reviewer | **emulated** | Scripted in runs and the demo; a person approves through `vannus review` |
+| MCP transport | prototype | Streamable HTTP on localhost; used by Claude Code 2.1.346 |
+| Note preview in the client | executed by the owner | [`docs/NOTE_PREVIEW.md`](docs/NOTE_PREVIEW.md) |
+| Measurement with a real agent | executed | [`docs/RUN-1B.md`](docs/RUN-1B.md), [`docs/HEADROOM-1C.md`](docs/HEADROOM-1C.md), [`docs/RUN-1C.md`](docs/RUN-1C.md) |
+| Gap answering (`vannus gap`) | executed with an emulated answerer | Five answers in run 1C |
+| Databricks backend, bundle, App | prototype, partly tried | [`docs/DATABRICKS.md`](docs/DATABRICKS.md) |
+| Unity Catalog publisher, Genie and dashboard readers | prototype | Offline tests with synthetic fixtures |
+| Unity Gateway usage harvester | prototype | Projection checked on two live rows |
 
-Results are in [`docs/EVIDENCE.md`](docs/EVIDENCE.md); what is stored and how it is guarded is in [`docs/PRIVACY.md`](docs/PRIVACY.md).
+What is stored and how it is guarded: [`docs/PRIVACY.md`](docs/PRIVACY.md).
+</details>
 
-## Layout
+## How it was built
 
-```text
-src/vannus/
-  config.py errors.py store.py cli.py demo.py
-  sql/        DDL templated with {catalog}
-  estate/     synthetic estate, metric contracts, traps, grants, principals, builder
-  estate2/    the phase-1c estate: SQL, traps, tasks, PLANNER.md (reference SQL), handbook.md (answerer only)
-  extract/    catalog, SQL lineage, Git extractors
-  ontology/   type registry, verify, claim shapes
-  harvest/    work refs, receipts, usage, notes, redaction
-  loop/       signals, proposer, bundle, gate, review, release, measure, gaps, order
-  server/     tools (transport-free), auth, MCP app
-  client/     planner (pure), runner
-  bench/      tasks.yml (with plain-language questions), plan example, reference SQL, bench server (emulated)
-  pilot.py    the phase-1b pilot runner
-  agent_measure.py  measurement with a real agent (two arms, operator-pinned releases)
-  publish/    adapter interface
-tests/unit/       implementation lane
-tests/contract/   contract test, written separately from the specification
-tests/estate2/    estate2's reference values, written separately from the loop
-docs/             SUMMARY.md, RUN-1B.md, HEADROOM-1C.md, RUN-1C.md, PILOT.md, PRIVACY.md, EVIDENCE.md, NOTE_PREVIEW.md
-plugin/           Claude Code plugin (phase 1b): .mcp.json, skills/vannus/SKILL.md
-bench/            plan.full.toml (run 1b), plan.headroom.toml and plan.1c.toml (phase 1c)
-```
+Two coding agents from two vendors built Vannus in one repository, each in its own lane, coordinated by an orchestrating agent from a separate, private harness repository. That repository holds the design and decision record. Every lane's work was reviewed and re-run by the orchestrator before it was committed.
+
+| Agent | Built |
+|---|---|
+| **Codex** (GPT-6.3-Astra) | An independent second design, from which eight points went into the final one. The contract tests, written apart from the code (`tests/contract/`). Estate 2: the six traps, the answer handbook and the reference values behind the 1C result (`src/vannus/estate2/`, `tests/estate2/`). The Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester (`tests/databricks/`) |
+| **Claude Code** (Claude Fable 5.2, Opus 5.5) | The first design, which became the base. The implementation of phase 1 and the measurement tooling. The Databricks backend, bundle and App. The orchestration and review |
+| **Claude Sonnet 5.5** | The agent under test in every measured run |
+
+<details>
+<summary><b>Commands, phase by phase</b></summary>
+
+- **Serve:** `vannus serve` runs the context server over Streamable HTTP on `127.0.0.1:8765/mcp`, and `vannus bench-serve` (**emulated**) stands in for the platform's SQL tools on `:8766`. [`plugin/`](plugin/) holds the Claude Code plugin.
+- **Measure:** `vannus pilot` and `vannus measure` run headless Claude Code sessions on practice and held-out tasks, with plans in [`bench/`](bench/).
+- **Answer:** `vannus gap list` / `vannus gap answer` show the open gaps and record an answer: a fact, "not an issue" or "unknown", given by role, never by name. A fact answer takes the normal path: proposal, gates, approval, release.
+- **Estate 2:** `--estate-set estate2` selects the second estate.
+- **Databricks:** `--backend databricks`, plus the bundle in [`bundle/`](bundle/) and the App in [`app/`](app/). See [`docs/DATABRICKS.md`](docs/DATABRICKS.md).
+</details>
+
+## The stack
+
+| | Part in the project |
+|---|---|
+| ![Python](https://img.shields.io/badge/Python-1e2a32?style=flat-square&logo=python&logoColor=white) | Everything; managed with uv |
+| ![DuckDB](https://img.shields.io/badge/DuckDB-1e2a32?style=flat-square&logo=duckdb&logoColor=white) | Local store and estates |
+| ![MCP](https://img.shields.io/badge/MCP-1e2a32?style=flat-square) | The context server's protocol (MCP Python SDK) |
+| ![Claude](https://img.shields.io/badge/Claude_Code-1e2a32?style=flat-square&logo=claude&logoColor=white) | The client agents in the measured runs |
+| ![Databricks](https://img.shields.io/badge/Databricks-1e2a32?style=flat-square&logo=databricks&logoColor=white) | Statement Execution API, Asset Bundles, Apps, Unity Catalog, Unity Gateway |
+
+## Contributing · Licence
+
+A personal portfolio project. Issues are welcome; there is no contribution process. No licence has been chosen yet, so all rights are reserved for now. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
