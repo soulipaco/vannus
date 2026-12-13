@@ -1,6 +1,7 @@
-# Measured run, phase 1c (design/PHASE-1C.md section 5, harness task C3-run). DRAFT: the owner fixes
-# runs_per_task and min_gain (after the headroom check, before practice), and the claims arm's
-# release id (after the claims are published, before any answer is published).
+# Measured run, phase 1c (design/PHASE-1C.md section 5, harness task C3-run). runs_per_task = 3 and
+# min_gain = 4 fixed 2026-12-13 for C3-run, as the owner approved it in chat (decision #34). The claims
+# arm's release id was written after the claims loop, before any answer: rel-0000 (genesis), because
+# the claims loop had no eligible claim.
 #
 # Fixed before the first run: `vannus measure` records this file's SHA-256 when the first real
 # run starts and refuses the file once it differs (PlanChanged). Do not edit it after that.
@@ -18,11 +19,11 @@
 #
 # Sessions = 10 tasks x 3 arms (baseline, claims, answers) x runs_per_task.
 tasks = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"]   # every held-out task of estate2
-runs_per_task = 3                               # DRAFT: owner sets this (3 as in run 1b)
-min_gain = 2                                    # DRAFT: owner sets this after the headroom check (2 as in run 1b)
+runs_per_task = 3                               # repeats per arm (owner, 2026-12-13, decision #34)
+min_gain = 4                                    # held-out tasks that must move fail -> pass (majority of runs) against the baseline (owner, 2026-12-13, decision #34)
 client = "agent"
 arms = [
   {name = "baseline", release = "genesis"},     # observed metadata only
-  {name = "claims",   release = "<id of the release after the claims, before any answer>"},   # DRAFT: owner writes the id
+  {name = "claims",   release = "rel-0000"},    # no claim was eligible after practice (0 notes, 0 proposals), so the claims arm serves the genesis release (C3-run, 2026-12-13)
   {name = "answers",  release = "stable"},      # claims plus answered gaps, pinned when the run starts
 ]
