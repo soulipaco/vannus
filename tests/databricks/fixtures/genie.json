@@ -1,0 +1,5 @@
+{
+  "space_id": "demo-space",
+  "title": "Parcel help",
+  "serialized_space": "{\"config\":{\"sample_questions\":[{\"question\":[\"How many parcels moved?\"]},\"Which desks shipped?\"]},\"data_sources\":{\"tables\":[{\"identifier\":\"parcel_lab.sales.shipments\",\"description\":[\"One row per batch.\"]},{\"identifier\":\"`sales`.`desks`\"},{\"identifier\":\"other.sales.archive\"}]},\"instructions\":{\"text_instructions\":[{\"content\":[\"Count parcels.\",\"Group them by desk.\"]}]}}"
+}

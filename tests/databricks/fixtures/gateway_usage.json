@@ -1,0 +1,38 @@
+[
+  {
+    "request_id": "request-a",
+    "event_time": "2026-10-10T00:01:00+02:00",
+    "requester": "analyst1",
+    "destination_model": "demo-model",
+    "input_tokens": 17,
+    "output_tokens": 5,
+    "status_code": 200,
+    "auth_mode": "demo-auth",
+    "session_metadata": {
+      "coding_agent": "demo-agent"
+    },
+    "invocation_metadata": {
+      "relayed": true
+    }
+  },
+  {
+    "request_id": "request-b",
+    "event_time": "2026-10-09T22:04:00Z",
+    "requester": "analyst1",
+    "destination_model": "demo-model",
+    "input_tokens": 3,
+    "output_tokens": null,
+    "status_code": 429,
+    "auth_mode": "demo-auth",
+    "coding_agent": "demo-agent",
+    "relayed": false
+  },
+  {
+    "request_id": "request-c",
+    "event_time": "2026-10-10T03:01:00Z",
+    "requester": "demo-principal",
+    "destination_model": "demo-model",
+    "coding_agent": "demo-agent",
+    "relayed": null
+  }
+]

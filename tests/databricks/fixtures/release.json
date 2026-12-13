@@ -1,0 +1,95 @@
+{
+  "release_id": "rel-0084",
+  "facts": [
+    {
+      "about": [
+        "column:parcel_lab.sales.par`cels.amount"
+      ],
+      "predicate": "unit",
+      "value": "cents",
+      "statement": "Desk's amount in cents.\\test\nCheck totals.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "table:parcel_lab.sales.par`cels"
+      ],
+      "predicate": "soft_delete_column",
+      "value": "deleted_at",
+      "statement": "Ignore deleted rows.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "table:parcel_lab.sales.par`cels",
+        "column:parcel_lab.sales.par`cels.parcel_id"
+      ],
+      "predicate": "unique_key",
+      "value": "parcel_id",
+      "statement": "Use parcel_id.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "metric:revenue"
+      ],
+      "predicate": "net_of",
+      "value": "fees",
+      "statement": "Metric only.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "table:parcel_lab.sales.par`cels"
+      ],
+      "predicate": "unmapped",
+      "value": "demo",
+      "statement": "No representation.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "table:other.sales.parcels"
+      ],
+      "predicate": "unique_key",
+      "value": "id",
+      "statement": "Outside estate.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    },
+    {
+      "about": [
+        "column:parcel_lab.sales.par`cels.amount"
+      ],
+      "predicate": "unit",
+      "value": "millis",
+      "statement": "Stale.",
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "stale"
+    },
+    {
+      "about": [
+        "table:parcel_lab.sales.legacy"
+      ],
+      "predicate": "superseded_by",
+      "value": "table:parcel_lab.sales.parcels",
+      "statement": "Stopped.",
+      "stopped": true,
+      "qualifiers": {},
+      "domain": "sales",
+      "status": "approved"
+    }
+  ]
+}

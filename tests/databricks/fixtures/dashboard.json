@@ -1,0 +1,5 @@
+{
+  "dashboard_id": "demo-dashboard",
+  "display_name": "Parcel board",
+  "serialized_dashboard": "{\"datasets\":[{\"name\":\"by/desk\",\"displayName\":\"Desk totals\",\"queryLines\":[\"SELECT d.desk_code, SUM(s.parcels) AS parcels\",\"FROM `parcel_lab`.`sales`.`shipments` s\",\"JOIN sales.desks d ON s.desk_code = d.desk_code\",\"GROUP BY d.desk_code\"]},{\"name\":\"all\",\"queryLines\":[\"SELECT * FROM parcel_lab.sales.shipments\"]}],\"pages\":[{\"name\":\"overview\",\"layout\":[{\"widget\":{\"name\":\"summary\",\"queries\":[{\"query\":{\"datasetName\":\"by/desk\",\"fields\":[{\"name\":\"parcels\"}]}},{\"query\":{\"datasetName\":\"all\"}}],\"spec\":{\"widgetType\":\"table\"}}},{\"widget\":{\"name\":\"caption\"}}]}]}"
+}
