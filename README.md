@@ -152,9 +152,10 @@ Two coding agents from two vendors built Vannus in one repository, each in its o
 
 | Agent | Built |
 |---|---|
-| **Codex** (GPT-6.3-Astra) | An independent second design, from which eight points went into the final one. The contract tests, written apart from the code (`tests/contract/`). Estate 2: the six traps, the answer handbook and the reference values behind the 1C result (`src/vannus/estate2/`, `tests/estate2/`). The Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester (`tests/databricks/`) |
-| **Claude Code** (Claude Fable 5.2, Opus 5.5) | The first design, which became the base. The implementation of phase 1 and the measurement tooling. The Databricks backend, bundle and App. The orchestration and review |
-| **Claude Sonnet 5.5** | The agent under test in every measured run |
+| **Claude Code** (Fable) | The first orchestrator: set up the harness and ran the design phase. Its design became the base of the final one |
+| **Codex** | An independent second design, from which eight points went into the final one. The contract tests, written apart from the code (`tests/contract/`). Estate 2: the six traps, the answer handbook and the reference values behind the 1C result (`src/vannus/estate2/`, `tests/estate2/`). The Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester (`tests/databricks/`) |
+| **Claude Code** (Opus) | The consolidated design, the implementation of phases 1 and 2, the measurement tooling, the Databricks backend, bundle and App. After the design phase, the orchestrator: reviewed and re-ran every lane's work and made every commit |
+| **Claude Code** (Sonnet 5.5) | The agent under test in every measured run |
 
 <details>
 <summary><b>Commands, phase by phase</b></summary>
@@ -168,14 +169,28 @@ Two coding agents from two vendors built Vannus in one repository, each in its o
 
 ## The stack
 
-| | Part in the project |
+<p align="center">
+  <a href="#how-it-was-built"><img src="https://img.shields.io/badge/built_with-Claude_Code-D97757?style=for-the-badge&logo=claude&logoColor=white&labelColor=1e2a32" alt="Built with Claude Code"></a>
+  <a href="#how-it-was-built"><img src="https://img.shields.io/badge/and-Codex-10A37F?style=for-the-badge&labelColor=1e2a32" alt="and Codex"></a>
+</p>
+
+Every tool Vannus uses, and what it does here.
+
+| | Its part in Vannus |
 |---|---|
-| ![Python](https://img.shields.io/badge/Python-1e2a32?style=flat-square&logo=python&logoColor=white) | Everything; managed with uv |
-| ![DuckDB](https://img.shields.io/badge/DuckDB-1e2a32?style=flat-square&logo=duckdb&logoColor=white) | Local store and estates |
-| ![MCP](https://img.shields.io/badge/MCP-1e2a32?style=flat-square) | The context server's protocol (MCP Python SDK) |
-| ![Codex](https://img.shields.io/badge/Codex_(GPT--6.3--Astra)-1e2a32?style=flat-square) | Builder: second design, contract tests, estate 2 and its traps, the Databricks publisher, readers and usage harvester |
-| ![Claude](https://img.shields.io/badge/Claude_Code-1e2a32?style=flat-square&logo=claude&logoColor=white) | Builder: base design, phase 1 implementation, Databricks backend, bundle and App, orchestration and review. Also the agent under test in the measured runs (Claude Sonnet 5.5) |
-| ![Databricks](https://img.shields.io/badge/Databricks-1e2a32?style=flat-square&logo=databricks&logoColor=white) | Statement Execution API, Asset Bundles, Apps, Unity Catalog, Unity Gateway |
+| **Made by** | |
+| ![Claude Code](https://img.shields.io/badge/Claude_Code-Opus-D97757?style=flat-square&logo=claude&logoColor=white) | The orchestrator and the implementation lane: phases 1 and 2, the measurement tooling, the Databricks backend, bundle and App; reviewed every lane and made every commit. Claude Fable ran the first, design phase. |
+| ![Codex](https://img.shields.io/badge/Codex-OpenAI-10A37F?style=flat-square) | The second lane: an independent design, the contract tests, estate 2 and its traps, the Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester. |
+| **Under test** | |
+| ![Claude Code](https://img.shields.io/badge/Claude_Code-Sonnet-D97757?style=flat-square&logo=claude&logoColor=white) | The agent in every measured run: 153 headless sessions, connected through the plugin in [`plugin/`](plugin/). |
+| **The project** | |
+| ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white) | The package, its command line (`vannus`) and every script. |
+| ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) | Installs and runs it: `uv run vannus demo`. |
+| ![MCP](https://img.shields.io/badge/MCP-Python_SDK-1e2a32?style=flat-square) | The context server's four tools, over Streamable HTTP on `127.0.0.1`. |
+| ![DuckDB](https://img.shields.io/badge/DuckDB-FFF000?style=flat-square&logo=duckdb&logoColor=black) | The local store and both synthetic estates. |
+| ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white) | The knowledge repository: one commit per release. |
+| ![Databricks](https://img.shields.io/badge/Databricks-FF3621?style=flat-square&logo=databricks&logoColor=white) | The second backend: Statement Execution API, Asset Bundles, Apps, Unity Catalog and Unity Gateway. Partly tried on a trial workspace. |
+| ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=flat-square&logo=githubactions&logoColor=white) | Runs the tests and the demo on Linux and Windows, and checks the evidence file comes back unchanged. |
 
 ## Contributing · Licence
 
