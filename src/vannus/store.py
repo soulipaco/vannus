@@ -267,6 +267,7 @@ def init_store(store: Store, cfg: Config, now: datetime | None = None) -> None:
         (repo / "README.md").write_text(
             "# Knowledge repository\n\nOne file per approved fact in `facts/`, written by the Vannus publisher.\n",
             encoding="utf-8",
+            newline="\n",  # byte-identical on every platform, so release commit ids are too
         )
         commit = _git.commit_all(repo, f"release {GENESIS_RELEASE_ID}: genesis", when=ts)
 

@@ -15,7 +15,7 @@ Written by `uv run vannus demo`. Every value below was read from the run; the ru
 | 8 | the gate rejects a harmful candidate | yes | reasons ['control_changed']; C1 would return 2 |
 | 9 | rejection has no effect | yes | stable still rel-0000; all 12 task outputs equal the baseline |
 | 10 | approval binds to the digest | yes | wrong digest -> DigestMismatch, 0 decisions recorded; approve, revise, publish -> NotApproved |
-| 11 | publish changes the next task | yes | rel-0002 commit 9bd408dcf74a holds facts/08d3f80f1d34302f.json; P4 = 1800, H4 = 500, C1 = 4 |
+| 11 | publish changes the next task | yes | rel-0002 commit 020f1fd09285 holds facts/08d3f80f1d34302f.json; P4 = 1800, H4 = 500, C1 = 4 |
 | 12 | stale base refuses | yes | T5 -> rel-0001; T4 on the old base -> StaleBase, channel unchanged; after rebase, gate and approval T4 -> rel-0002 |
 | 13 | unrelated fact changes nothing | yes | gate reasons ['no_tagged_tasks']; rel-0005: all 12 sales task SQL byte-identical |
 | 14 | every trap can be learned | yes | P1-P5, H1-H6 and C1 pass on rel-0008 |
@@ -78,14 +78,14 @@ Revised without its metric qualifier, the same fact failed with ['control_change
 
 | Release | Parent | Kind | Proposal | Commit |
 |---|---|---|---|---|
-| rel-0000 |  | genesis |  | bb9c3b8cd5ab |
-| rel-0001 | rel-0000 | publish | prop-e9ed0cbe838a | 9afcb915e65d |
-| rel-0002 | rel-0001 | publish | prop-80e8294c8ac2 | 9bd408dcf74a |
-| rel-0003 | rel-0002 | rollback |  | 334611755a88 |
-| rel-0004 | rel-0003 | rollback |  | 933ec11a5c90 |
-| rel-0005 | rel-0004 | publish | prop-bc52dbf7fd3a | 453d7692f115 |
-| rel-0006 | rel-0005 | publish | prop-1b9af5372e06 | ef1658813699 |
-| rel-0007 | rel-0006 | publish | prop-31ab8a24cff9 | bfe1429c23c3 |
-| rel-0008 | rel-0007 | publish | prop-a3de897379d8 | 95641fe30444 |
+| rel-0000 |  | genesis |  | 16731d910bfb |
+| rel-0001 | rel-0000 | publish | prop-e9ed0cbe838a | 59dca0054ed0 |
+| rel-0002 | rel-0001 | publish | prop-80e8294c8ac2 | 020f1fd09285 |
+| rel-0003 | rel-0002 | rollback |  | 6c054332263a |
+| rel-0004 | rel-0003 | rollback |  | b573f7701dd4 |
+| rel-0005 | rel-0004 | publish | prop-bc52dbf7fd3a | 59a5fd4611e9 |
+| rel-0006 | rel-0005 | publish | prop-1b9af5372e06 | 30b5d5cf37b6 |
+| rel-0007 | rel-0006 | publish | prop-31ab8a24cff9 | b9a9b51ab6ce |
+| rel-0008 | rel-0007 | publish | prop-a3de897379d8 | 4af46bf7e3d0 |
 
 The rollback `rel-0003` restored `rel-0001` (T5 only): P4 returned 3600 and P5 7. `rel-0004` rolled forward to `rel-0002`.
