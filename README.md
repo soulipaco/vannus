@@ -152,10 +152,10 @@ Two coding agents from two vendors built Vannus in one repository, each in its o
 
 | Agent | Built |
 |---|---|
-| **Claude Code** (Fable) | The first orchestrator: set up the harness and ran the design phase. Its design became the base of the final one |
+| **Claude&nbsp;Code**&nbsp;(Fable) | The first orchestrator: set up the harness and ran the design phase. Its design became the base of the final one |
 | **Codex** | An independent second design, from which eight points went into the final one. The contract tests, written apart from the code (`tests/contract/`). Estate 2: the six traps, the answer handbook and the reference values behind the 1C result (`src/vannus/estate2/`, `tests/estate2/`). The Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester (`tests/databricks/`) |
-| **Claude Code** (Opus) | The consolidated design, the implementation of phases 1 and 2, the measurement tooling, the Databricks backend, bundle and App. After the design phase, the orchestrator: reviewed and re-ran every lane's work and made every commit |
-| **Claude Code** (Sonnet 5.5) | The agent under test in every measured run |
+| **Claude&nbsp;Code**&nbsp;(Opus) | The consolidated design, the implementation of phases 1 and 2, the measurement tooling, the Databricks backend, bundle and App. After the design phase, the orchestrator: reviewed and re-ran every lane's work and made every commit |
+| **Claude&nbsp;Code**&nbsp;(Sonnet&nbsp;5.5) | The agent under test in every measured run |
 
 <details>
 <summary><b>Commands, phase by phase</b></summary>
