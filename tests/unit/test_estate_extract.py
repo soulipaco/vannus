@@ -1,4 +1,4 @@
-from unit_support import AMOUNT, CUSTOMERS, EDGE_T4, LINES, ORDERS, make_env
+from unit_support import AMOUNT, CUSTOMERS, EDGE_T4, ORDERS, make_env
 
 from vannus import _git
 from vannus.bench import load_tasks, reference_value

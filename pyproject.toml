@@ -1,15 +1,33 @@
 [project]
 name = "vannus"
 version = "0.1.0"
-description = "A self-improving knowledge layer on top of governed coding-agent usage (phase 1a: model-free loop on a synthetic estate)"
+description = "A gated knowledge layer for coding agents on Databricks: agents raise what they cannot settle, a person answers once, every later agent gets it. Prototype on synthetic data."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Onur Uslu" }]
+keywords = ["ai-agents", "claude-code", "mcp", "databricks", "unity-catalog", "knowledge-layer"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
 dependencies = [
     "duckdb",
     "pyyaml",
     "mcp",
     "databricks-sdk>=0.175.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/soulipaco/vannus"
+Source = "https://github.com/soulipaco/vannus"
+Changelog = "https://github.com/soulipaco/vannus/blob/main/CHANGELOG.md"
+Issues = "https://github.com/soulipaco/vannus/issues"
 
 [project.scripts]
 vannus = "vannus.cli:main"

@@ -1,0 +1,7 @@
+# One line ending everywhere. The demo's evidence and the plans' digests are
+# byte-stable across Windows and Linux only if Git never rewrites them.
+* text=auto eol=lf
+
+*.png binary
+*.webp binary
+*.duckdb binary

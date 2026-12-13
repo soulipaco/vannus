@@ -1,6 +1,6 @@
 # Vannus on Databricks (phase 2)
 
-**Status: built and tested offline; nothing deployed.** The Databricks backend, the bundle and the App exist and pass offline tests. No statement has run on a real warehouse yet. Everything below that depends on a workspace is marked **unverified**. This file holds no host, workspace id, warehouse id or token; commands use placeholders in angle brackets.
+**Status: built and tested offline; deployed once to a trial workspace and partly run there** ([Trial run, 2026-12-13](#trial-run-2026-12-13)). The Databricks backend, the bundle and the App exist and pass offline tests. Everything below that depends on a workspace and is not covered by the trial run is marked **unverified**. This file holds no host, workspace id, warehouse id or token; commands use placeholders in angle brackets.
 
 ## What runs where
 
@@ -140,6 +140,24 @@ databricks bundle validate -t trial -p trial
 
 The bundle is also checked offline against the CLI's own schema (`test_bundle.py`).
 
+### Trial run (2026-12-13)
+
+The bundle was deployed once, with the owner's yes, to a 14-day trial workspace on Google Cloud (target `trial`). This is what happened, in order:
+
+| Step | Result |
+|---|---|
+| `bundle deploy -t trial` | Deployed after three fixes, all in commit `53b8bd5`: the wheel built into `app/wheels` is named as the bundle's artifact; `git` runs with `safe.directory=*`, because Unity Catalog volumes are owned by another user id; the CLI returns normally on success, because a wheel task counts `SystemExit(0)` as a failure |
+| `vannus-estate-load` (estate build) and `init` | **Ran** on serverless job compute, `git` on a volume path included |
+| `extract` | **Cancelled after 30 minutes.** It found 384 nodes on Databricks against about 46 locally, and the backend sends one statement per row. Batching the writes is the obvious fix; it was not made |
+| `vannus-harvest` | Ran; it accepted 0 rows. Not investigated |
+| The App `mcp-vannus` | Deployed, never started |
+
+Every job run was then cancelled. On the owner's request the trial was cleaned: `bundle destroy -t trial` removed the six bundle resources, and the two synthetic catalogs `ai_hub` and `estate` were dropped.
+
+**The Unity Gateway route was the part that worked.** With the owner's own Claude subscription set up as an Anthropic provider service in Unity Gateway, Claude Code started through the workspace and answered a test message. About 20 minutes later `system.ai_gateway.usage` held two rows for that call (one 429, then one 200 with 43,489 input and 174 output tokens), both with `invocation_metadata.relayed = true` and `coding_agent = claude-code`. The harvester's query was run read-only against them, and `harvest/gateway_usage.py` mapped both rows once the backend had typed their values (raw Statement Execution JSON returns every value as a string). Source for the table: https://docs.databricks.com/gcp/en/ai-gateway/usage-tracking, read 2026-12-13.
+
+This file still holds no host, workspace id or token from the trial.
+
 ### Deploy order (for P2-6; each step needs the owner's yes per target)
 
 1. Create the knowledge catalog: run `CREATE CATALOG IF NOT EXISTS ai_hub` once, in the SQL editor. The bundle's schema and volume live in it. A bundle `catalogs` resource exists in the docs (https://docs.databricks.com/aws/en/dev-tools/bundles/resources, read 2026-12-13), but it is not used here: `bundle destroy` would then drop the catalog with everything in it.
@@ -186,13 +204,13 @@ The App is named `mcp-vannus` because the docs recommend the `mcp-` prefix so AI
 ## Open points and unverified items
 
 1. **Estate catalog name in the task files.** `src/vannus/bench/tasks.yml` and `src/vannus/estate2/tasks.yml` write task sources as `table:estate.…`. With any `estate_catalog` other than `estate`, the demo's behaviours 2, 6, 7, 8, 11, 14, 16, 17 and 18 fail. This happens **on DuckDB too** (checked 2026-12-13), so it is a phase-1 limitation, not a Databricks one. The bundle and the App therefore use `estate` for now. The fix is outside this task: render the sources with the configured estate catalog when tasks load.
-2. `databricks bundle validate` passed for both targets (above); nothing was deployed.
+2. `databricks bundle validate` passed for both targets (above). The `free` target was never deployed; the `trial` target was deployed once (Trial run, above).
 3. That a SQL warehouse accepts every statement. sqlglot parsing is the offline stand-in.
 4. Timestamp wire format, and the session time zone for TIMESTAMP parameters (rows 2 and 5).
 5. NULL parameter handling (row 3), `system.information_schema` covering both catalogs (row 6), `CREATE CATALOG` without a managed location on Free Edition (row 9), and column mapping set at `CREATE TABLE … AS` on a serverless warehouse (row 11).
 6. Whether executing a statement starts a stopped warehouse. Not stated on the API pages read; serverless warehouses are expected to start on demand.
-7. **Git on Databricks.** `estate build`, `init` and `release publish` run `git` in `data_dir`. Whether serverless job compute has a `git` binary, and whether Git works on a Unity Catalog volume path (FUSE), is unknown. If not, the knowledge repository needs another home, such as a workspace Git folder or a local laptop step.
-8. The serverless job environment (`environment_version: "2"`, the wheel as a dependency) and `python_wheel_task` with entry point `vannus`. The schema accepts them; runs are untried.
+7. **Git on Databricks.** `estate build`, `init` and `release publish` run `git` in `data_dir`. Whether serverless job compute has a `git` binary, and whether Git works on a Unity Catalog volume path (FUSE), was unknown. **Partly answered by the trial run:** `estate build` and `init` ran on serverless job compute with `safe.directory=*`. `release publish` was never reached there.
+8. The serverless job environment (`environment_version: "2"`, the wheel as a dependency) and `python_wheel_task` with entry point `vannus`. The schema accepts them. **Partly answered by the trial run:** the estate load and harvest jobs ran with this environment; the loop job was not run.
 9. The App: installing the wheel by relative path from `app/requirements.txt`, the headers the proxy forwards, the OAuth token from Claude Code, and the 24-hour stop on Free Edition.
 10. **Transactions are not atomic** on Databricks (row 10). This is acceptable for a single-writer demo; it is not acceptable for concurrent writers.
 11. `vannus harvest gateway-usage`: wired to the P2-ext harvester. Its notes ask for a change to `harvest/usage.py` (column names in the positional INSERT) before a table migrated by `ensure_relayed_column` is written by the JSONL path. That file is outside this task.

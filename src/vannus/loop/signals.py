@@ -19,13 +19,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
 
 from vannus._util import canonical_json, loads, sha256_hex, utc_now
 from vannus.config import Config
 from vannus.harvest.notes import note_claims, note_gaps
 from vannus.harvest.workref import issued_refs
-from vannus.ontology.graph import column_id, edge_id, live_columns, table_parts
+from vannus.ontology.graph import column_id, live_columns, table_parts
 from vannus.ontology.verify import run_check
 from vannus.server.auth import EVAL_TEAM
 

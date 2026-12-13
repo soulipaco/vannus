@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from vannus import _git
-from vannus.bench import TaskSpec, load_tasks
+from vannus.bench import load_tasks
 from vannus.client.runner import TaskResult, run_task
 from vannus.config import Config, load_config
 from vannus.errors import DigestMismatch, NotApproved, StaleBase
@@ -38,7 +38,7 @@ from vannus.loop.signals import collect_signals
 from vannus.ontology.verify import verify
 from vannus.server.auth import LocalAuth
 from vannus.server.tools import ContextServer
-from vannus.store import Store, init_store, open_store
+from vannus.store import init_store, open_store
 
 MARKER = ".vannus-demo"
 TOKEN = "tok-analyst"
@@ -167,7 +167,6 @@ def run_demo(data_dir: Path, evidence_path: Path | None, say: Callable[[str], No
         second = extract_all(store, cfg, now=clock.tick())
         server = ContextServer(store, cfg, LocalAuth(cfg), clock=clock.now)
         n_obs = store.scalar("SELECT COUNT(*) FROM {catalog}.ontology.node WHERE truth_class = 'observed' AND valid_to IS NULL")
-        n_edges = store.scalar("SELECT COUNT(*) FROM {catalog}.ontology.edge WHERE truth_class = 'observed' AND valid_to IS NULL")
         check(3, "extraction is observed and idempotent", sum(second.added.values()) == 0 and sum(second.closed.values()) == 0
               and n_obs > 0, f"first run added {sum(first.added.values())} rows; second run added {sum(second.added.values())}, closed {sum(second.closed.values())}")
 
@@ -201,7 +200,7 @@ def run_demo(data_dir: Path, evidence_path: Path | None, say: Callable[[str], No
         amount = f"column:{e}.sales.orders.amount"
         t1 = _claim([amount], "unit", "cents", "sales", "orders.amount is stored in cents")
         clock.tick()
-        r = server.call("submit_note", _note(wr[1], t1), TOKEN)
+        server.call("submit_note", _note(wr[1], t1), TOKEN)
         sigs = collect_signals(store, cfg, now=clock.tick())
         t1_sig = [s for s in sigs if s.kind == "note_claim" and s.predicate == "unit" and s.value == "cents"]
         check(15, "support thresholds hold", len(t1_sig) == 1 and t1_sig[0].state == "open",

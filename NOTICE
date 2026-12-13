@@ -1,0 +1,39 @@
+NOTICE
+======
+
+Vannus is licensed under the MIT License (see LICENSE).
+
+Data
+----
+
+This repository redistributes no third-party dataset. Both estates
+(src/vannus/estate/, src/vannus/estate2/), their principals, tokens, tasks and
+traps, the test fixtures and the run records summarised in docs/ are synthetic
+and were written for this project. No real catalog, company or person is
+involved.
+
+Software
+--------
+
+Vannus depends on the packages below. None of them is vendored: uv installs
+them from PyPI, at the versions recorded in uv.lock.
+
+Runtime
+  duckdb            MIT License
+  PyYAML            MIT License
+  mcp               MIT License (Model Context Protocol Python SDK)
+  databricks-sdk    Apache License 2.0
+
+Development
+  pytest            MIT License
+  sqlglot           MIT License
+  jsonschema        MIT License
+
+Their transitive dependencies carry their own licences.
+
+Names
+-----
+
+Databricks, Unity Catalog, Claude, Claude Code, Codex and DuckDB are names of
+their respective owners. They are used here only to say what Vannus runs on or
+was built with; no endorsement is implied.

@@ -3,6 +3,11 @@
 All text and numbers are set by code. The numbers come from docs/RUN-1C.md
 (held-out sessions passed: baseline 1/30, claims 0/30, answers 24/30).
 Run: python docs/brand/build.py
+
+The social preview (docs/brand/social-preview.png, 1280x640) is rendered from
+docs/brand/social-preview.svg with a headless Chromium browser, for example:
+  msedge --headless --hide-scrollbars --window-size=1280,640 \
+         --screenshot=docs/brand/social-preview.png docs/brand/social-preview.svg
 """
 
 from pathlib import Path
@@ -93,12 +98,27 @@ def chart(t):
     return "".join(parts)
 
 
+def social_preview(t):
+    """The light banner on a 1280x640 card, with the repository's address under it."""
+    W, H = 1280, 640
+    inner = banner(t).split(">", 1)[1].rsplit("</svg>", 1)[0]  # drop the banner's own <svg> wrapper
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
+            f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>'
+            f'<g transform="translate(0 50)">{inner}</g>'
+            f'<rect x="64" y="540" width="{W - 128}" height="1.5" fill="{t["line"]}"/>'
+            f'<text x="64" y="584" font-family="{MONO}" font-size="20" fill="{t["ink"]}">github.com/soulipaco/vannus</text>'
+            f'<text x="{W - 64}" y="584" text-anchor="end" font-family="{SANS}" font-size="18" fill="{t["muted"]}">'
+            f'Prototype · synthetic data · MIT</text>'
+            '</svg>')
+
+
 def main():
     (ROOT / "docs/brand").mkdir(parents=True, exist_ok=True)
     (ROOT / "docs/img").mkdir(parents=True, exist_ok=True)
     for name, t in THEMES.items():
         (ROOT / f"docs/brand/banner-{name}.svg").write_text(banner(t), encoding="utf-8")
         (ROOT / f"docs/img/run-1c-{name}.svg").write_text(chart(t), encoding="utf-8")
+    (ROOT / "docs/brand/social-preview.svg").write_text(social_preview(THEMES["light"]), encoding="utf-8")
 
 
 if __name__ == "__main__":

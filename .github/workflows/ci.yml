@@ -1,0 +1,61 @@
+# Offline checks on every push and pull request. No secrets, no workspace, no model:
+# the tests stub the Claude Code CLI and the SQL warehouse.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.12" }
+          # Windows is where the project was built and run.
+          - { os: windows-latest, python: "3.12" }
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install from the lock file
+        run: uv sync --locked
+
+      - name: Pyflakes (syntax errors, undefined and unused names)
+        run: uvx ruff check --isolated --select E9,F .
+
+      - name: Tests (unit, contract, backend, databricks, estate2)
+        run: uv run pytest -q
+
+      - name: The demo holds and is deterministic
+        # vannus demo exits non-zero if any of its 17 behaviours fails, and rewrites
+        # docs/EVIDENCE.md from a fixed clock. The committed file must come back unchanged.
+        run: |
+          uv run vannus demo
+          git diff --exit-code docs/EVIDENCE.md

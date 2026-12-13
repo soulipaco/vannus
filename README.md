@@ -12,9 +12,10 @@
 </p>
 
 <p align="center">
-  <img alt="Status: prototype" src="https://img.shields.io/badge/status-prototype-1f5f8b?style=flat-square&labelColor=1e2a32">
-  <img alt="Python 3.11 or later" src="https://img.shields.io/badge/python-3.11%2B-1f5f8b?style=flat-square&labelColor=1e2a32&logo=python&logoColor=white">
-  <img alt="416 offline tests passing" src="https://img.shields.io/badge/tests-416_passing-1f5f8b?style=flat-square&labelColor=1e2a32">
+  <a href="https://github.com/soulipaco/vannus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/soulipaco/vannus/ci.yml?branch=main&style=flat-square&labelColor=1e2a32&label=CI"></a>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-1f5f8b?style=flat-square&labelColor=1e2a32"></a>
+  <img alt="Status: prototype, v0.1.0" src="https://img.shields.io/badge/status-prototype_v0.1.0-1f5f8b?style=flat-square&labelColor=1e2a32">
+  <img alt="383 offline tests" src="https://img.shields.io/badge/tests-383_offline-1f5f8b?style=flat-square&labelColor=1e2a32&logo=python&logoColor=white">
   <img alt="Held-out sessions passed: 24 of 30 with answers, 1 of 30 without" src="https://img.shields.io/badge/held--out-1%2F30_%E2%86%92_24%2F30-1f5f8b?style=flat-square&labelColor=1e2a32">
   <img alt="Databricks: prototype, partly tried" src="https://img.shields.io/badge/Databricks-partly_tried-1f5f8b?style=flat-square&labelColor=1e2a32&logo=databricks&logoColor=white">
 </p>
@@ -33,14 +34,63 @@ uv run vannus demo
 The demo builds the synthetic estate in an empty folder (`.vannus/demo`) and walks through the loop step by step: extract, serve, harvest, propose, gate, approve, release, roll back. It checks each step and writes [`docs/EVIDENCE.md`](docs/EVIDENCE.md). The clock is fixed, so a second run writes the same file.
 
 ```powershell
-uv run pytest tests/unit      # tests
+uv run pytest                 # every suite, offline
 uv run vannus --help          # every command
 ```
 
 The Databricks path (backend, bundle, App) is in [`docs/DATABRICKS.md`](docs/DATABRICKS.md). It needs a workspace and a CLI profile. Configuration comes from `vannus.toml` ([`vannus.example.toml`](vannus.example.toml)) or environment variables; the Unity Catalog catalog name is configurable, default `ai_hub`.
 
-<!-- "A look inside": a 2×2 table of real outputs (a gap list, a gated proposal, a release diff,
-     the run-1C chart), made in the design step with alt text. -->
+## A look inside
+
+Four steps of the demo, as `uv run vannus demo` prints them (excerpts, lines wrapped). P1–P5 are practice tasks; C1 is a control task whose answer must not change. All 17 checks: [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<b>The gate replays the fact before anyone sees it</b><br>
+<sub>Tasks are re-run with the candidate fact; P4 moves to the right answer, the control stays put.</sub>
+
+<pre>[ok] behaviour 7: the gate replays with controls
+  eval-db263a144a7d: P4 3600 -> 1800, C1 4,
+  gate tasks C1, P1, P2, P3, P4, P5</pre>
+
+</td>
+<td width="50%" valign="top">
+
+<b>A harmful fact is stopped</b><br>
+<sub>The same fact without its metric qualifier would change the control's answer, so the gate rejects it.</sub>
+
+<pre>   the T4 fact without its metric qualifier
+[ok] behaviour 8: the gate rejects a harmful candidate
+  reasons ['control_changed']; C1 would return 2</pre>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<b>Approval is bound to the exact content</b><br>
+<sub>An approval names the proposal's digest; a wrong digest records nothing, and a revised proposal needs a new approval.</sub>
+
+<pre>[ok] behaviour 10: approval binds to the digest
+  wrong digest -> DigestMismatch, 0 decisions recorded;
+  approve, revise, publish -> NotApproved</pre>
+
+</td>
+<td width="50%" valign="top">
+
+<b>Every release can be rolled back</b><br>
+<sub>Releases are commits in a knowledge repository; rolling back restores the earlier answers exactly.</sub>
+
+<pre>   roll back to rel-0001 (T5 only)
+[ok] behaviour 16: rollback restores
+  rel-0003 equals rel-0001: P4 = 3600, P5 = 7
+   rolled forward again: rel-0004 equals rel-0002</pre>
+
+</td>
+</tr>
+</table>
 
 ## How it works
 
@@ -145,4 +195,6 @@ Two coding agents from two vendors built Vannus in one repository, each in its o
 
 ## Contributing · Licence
 
-A personal portfolio project. Issues are welcome; there is no contribution process. No licence has been chosen yet, so all rights are reserved for now. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+A personal portfolio project, closed as a prototype. Issues and questions are welcome; the integrity rules every change followed are in [`CONTRIBUTING.md`](CONTRIBUTING.md), security reports go through [`SECURITY.md`](SECURITY.md), and the history is in [`CHANGELOG.md`](CHANGELOG.md). Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+
+Released under the [MIT licence](LICENSE); third-party notices in [`NOTICE`](NOTICE).
