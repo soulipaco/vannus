@@ -52,6 +52,8 @@ artifacts:
     type: whl
     path: ..
     build: uv build --wheel --out-dir app/wheels
+    files:
+      - source: ../app/wheels/*.whl
 
 targets:
   free:

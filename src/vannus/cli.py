@@ -441,7 +441,8 @@ def main(argv: list[str] | None = None) -> None:
     except VannusError as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         code = exc.exit_code
-    sys.exit(code)
+    if code:
+        sys.exit(code)  # a clean run returns normally: Databricks wheel tasks count SystemExit(0) as a failure
 
 
 if __name__ == "__main__":  # pragma: no cover

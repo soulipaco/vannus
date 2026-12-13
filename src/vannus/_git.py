@@ -14,7 +14,8 @@ from datetime import datetime
 from pathlib import Path
 
 AUTHOR = ["-c", "user.name=vannus-publisher", "-c", "user.email=publisher@vannus.invalid"]
-_SAFE = ["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "init.defaultBranch=main"]
+_SAFE = ["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "init.defaultBranch=main",
+         "-c", "safe.directory=*"]  # Unity Catalog volumes are owned by another uid on serverless
 
 
 def _env(when: datetime | None) -> dict[str, str]:
