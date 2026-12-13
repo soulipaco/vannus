@@ -1,4 +1,4 @@
-# Full measured run, phase 1b (DESIGN §7.5, §7.10 step 3). DRAFT: the owner sets runs_per_task.
+# Full measured run, phase 1b (DESIGN §7.5, §7.10 step 3). Fixed 2026-12-13 for B4-run, as the owner approved it in chat: runs_per_task = 3, min_gain = 2.
 #
 # Fixed before the first run: `vannus measure` records this file's SHA-256 when the first real
 # run starts and refuses the file once it differs (PlanChanged). Fill in runs_per_task, check
@@ -9,6 +9,6 @@
 # Sessions = 6 tasks x 2 arms (genesis, stable) x runs_per_task. Practice sessions, which produce
 # the notes, run separately with `vannus pilot` before this, and are not counted here.
 tasks = ["H1", "H2", "H3", "H4", "H5", "H6"]   # every held-out task
-# runs_per_task = <owner sets this>            # repeats per arm; the dry run refuses the file until it is set
-min_gain = 3                                    # held-out tasks that must move fail -> pass to call the result useful (as in the example plan); the owner may change it before the first run
+runs_per_task = 3                               # repeats per arm (owner, 2026-12-13)
+min_gain = 2                                    # held-out tasks that must move fail -> pass (majority of runs) to call the result useful (owner, 2026-12-13)
 client = "agent"

@@ -2,7 +2,7 @@
 
 A self-improving knowledge layer on top of governed coding-agent usage on Databricks. Vannus collects a team's artefacts into a typed graph, serves it to coding agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved, versioned facts. The name is the Roman winnowing fan, which separates grain from chaff. Personal portfolio project; all data is synthetic.
 
-**Maturity: prototype, phase 1a; phase 1b pilot run with a model (5 sessions, [`docs/PILOT.md`](docs/PILOT.md)); full run not executed.** The loop runs end to end on a laptop, on a synthetic estate with planted traps, with a deterministic model-free client. The pieces a real agent needs (HTTP server, bench server, plugin, usage from client output, pilot runner, measurement with an agent) exist and are tested with the MCP SDK's client and with a stub in place of the agent. Five headless pilot sessions on practice tasks have run with a real model; the measured run on held-out tasks has not. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+**Maturity: prototype, phase 1a; phase 1b pilot run with a model (5 sessions, [`docs/PILOT.md`](docs/PILOT.md)); full run executed (41 sessions, [`docs/RUN-1B.md`](docs/RUN-1B.md)): no held-out gain on this estate.** The loop runs end to end on a laptop, on a synthetic estate with planted traps, with a deterministic model-free client. The pieces a real agent needs (HTTP server, bench server, plugin, usage from client output, pilot runner, measurement with an agent) exist and are tested with the MCP SDK's client and with a stub in place of the agent. Five pilot sessions and a full measured run (5 practice, 36 held-out sessions, Sonnet 5.5) have run with a real model. The loop published three correct facts and no false ones, but both arms passed 15 of 18 held-out sessions: gain 0 against a threshold of 2. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
 
 ## What phase 1a does
 
@@ -57,11 +57,11 @@ Configuration is `vannus.toml` (see [`vannus.example.toml`](vannus.example.toml)
 | Reviewer | **emulated** | The demo approves as a script; a person approves through `vannus review` |
 | Usage source | emulated | Fixture files, or the client's own output in phase 1b; the gateway's usage table is phase 2 |
 | MCP transport | prototype | `vannus serve` (Streamable HTTP on localhost), tested over HTTP with the MCP SDK's client; used by Claude Code 2.1.346 in the pilot |
-| Note preview in the client | **not executed** | Procedure in `docs/NOTE_PREVIEW.md`; whether the analyst sees the note is open |
+| Note preview in the client | executed by the owner | `docs/NOTE_PREVIEW.md`: full claim shown on every call in manual mode; no prompt seen in auto mode |
 | Bench server | **emulated** | Stands in for the platform's SQL tools |
 | Usage from client output | prototype | Parser written against the documented result fields; the fields were present in the pilot's five sessions (Claude Code 2.1.346) |
 | Plugin, pilot runner | prototype, **pilot run** | Five sessions with a real model on practice tasks (`docs/PILOT.md`) |
-| Measurement with an agent (`vannus measure`, `client = "agent"`) | built, **not executed** | Checked with `--dry-run` and a stub agent; the full run has not been run |
+| Measurement with an agent (`vannus measure`, `client = "agent"`) | executed once | `docs/RUN-1B.md`: 36 held-out sessions, one model, emulated reviewer |
 | Publisher adapters (Unity Catalog, Genie) | design | Interface only (`vannus/publish/base.py`) |
 | Databricks backend | not built | Phase 2 |
 

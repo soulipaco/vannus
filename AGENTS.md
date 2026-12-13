@@ -2,7 +2,7 @@
 
 Vannus turns governed coding-agent usage on Databricks into a self-improving knowledge layer: it collects a team's artefacts into a typed graph, serves it to agents through one MCP server, and runs a gated loop that turns what agents failed to know into approved facts. The name is the Roman winnowing fan, which separates grain from chaff.
 
-**Maturity: prototype, phase 1a; phase 1b pilot run with a model (5 sessions, `docs/PILOT.md`); full run not executed.** The model-free loop runs locally on a synthetic estate; the planner, the reviewer, the bench server and the estate are emulated (see the README's maturity table).
+**Maturity: prototype, phase 1a; phase 1b pilot run with a model (5 sessions, `docs/PILOT.md`); full run executed (41 sessions, `docs/RUN-1B.md`): no held-out gain on this estate.** The model-free loop runs locally on a synthetic estate; the planner, the reviewer, the bench server and the estate are emulated (see the README's maturity table).
 
 ## Who writes where
 

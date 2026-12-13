@@ -137,22 +137,18 @@ def test_dry_run_with_store_reads_releases_and_writes_nothing(env):
         store.close()
 
 
-def test_full_plan_waits_for_the_owner_then_dry_runs(tmp_path, capsys):
+def test_full_plan_is_fixed_and_dry_runs(tmp_path, capsys):
+    """The owner fixed the full run's plan on 2026-12-13 (runs_per_task = 3, min_gain = 2)."""
     from vannus.cli import run
 
-    draft = (REPO / "bench" / "plan.full.toml").read_text(encoding="utf-8")
-    assert re.search(r"^# runs_per_task", draft, re.M) and not re.search(r"^runs_per_task", draft, re.M)
-    with pytest.raises(ValidationError, match="runs_per_task"):
-        run(["--data-dir", str(tmp_path / "d"), "measure", "--plan", str(REPO / "bench" / "plan.full.toml"),
-             "--model", "m", "--dry-run"])
-    filled = tmp_path / "plan.full.toml"
-    filled.write_text(draft.replace("# runs_per_task = <owner sets this>", "runs_per_task = 1"), encoding="utf-8")
-    code = run(["--data-dir", str(tmp_path / "d"), "measure", "--plan", str(filled), "--model", "m",
-                "--dry-run", "--agent-cli", "claude"])
+    plan = (REPO / "bench" / "plan.full.toml").read_text(encoding="utf-8")
+    assert re.search(r"^runs_per_task = 3\s", plan, re.M) and re.search(r"^min_gain = 2\s", plan, re.M)
+    code = run(["--data-dir", str(tmp_path / "d"), "measure", "--plan", str(REPO / "bench" / "plan.full.toml"),
+                "--model", "m", "--dry-run", "--agent-cli", "claude"])
     out = capsys.readouterr().out
-    assert code == 0 and "Total: 12 sessions = 6 tasks x 2 arms x 1 runs per task" in out
+    assert code == 0 and "Total: 36 sessions = 6 tasks x 2 arms x 3 runs per task" in out
     for t in ("H1", "H2", "H3", "H4", "H5", "H6"):
-        assert len(re.findall(rf"\s(baseline|release)\s+{t}\s", out)) == 2
+        assert len(re.findall(rf"\s(baseline|release)\s+{t}\s", out)) == 6
 
 
 def test_deterministic_measure_refuses_an_agent_plan(env):
