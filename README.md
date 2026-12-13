@@ -1,26 +1,45 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
-  <img alt="Vannus banner: three questions an agent could not settle are answered once, become an approved fact, and every later agent gets it right; held-out sessions passed went from 1 of 30 to 24 of 30 in a synthetic test." src="docs/brand/banner-light.svg" width="100%">
-</picture>
-
-<h3 align="center">Coding agents ask about what they don't know; a person answers once; every agent gets it right after that.</h3>
-<p align="center"><i>A gated knowledge layer for coding agents on Databricks, measured with real Claude Code sessions.</i></p>
-
 <p align="center">
-  <a href="#quick-start"><b>Run the demo</b></a> ·
-  <a href="#results"><b>See the evidence</b></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/hero-dark.webp">
+    <img src="docs/brand/hero-light.webp" alt="Three steps from run 1C. 1, in a Claude Code session on practice task P1, the agent calls report_gap: no approved unit for deposits.amount, whole currency units or cents is not stated; it answers 1165 where 11.65 was expected. 2, a person (an emulated domain owner) answers once: sales.deposits.amount, unit = cents; the gate replays it on a private channel, P1 moves from 1165 to 11.65, six practice tasks and both control tasks stay unchanged, and it is approved on its digest and released as rel-0005. 3, held-out task H1 in new sessions: 1205 and wrong three times before, 12.05 and right three times after, the agent citing the approved Vannus fact. Below, all 90 held-out sessions as dots: baseline 1 of 30, claims 0 of 30, answers 24 of 30." width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/soulipaco/vannus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/soulipaco/vannus/ci.yml?branch=main&style=flat-square&labelColor=1e2a32&label=CI"></a>
-  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-1f5f8b?style=flat-square&labelColor=1e2a32"></a>
-  <img alt="Status: prototype, v0.1.0" src="https://img.shields.io/badge/status-prototype_v0.1.0-1f5f8b?style=flat-square&labelColor=1e2a32">
-  <img alt="383 offline tests" src="https://img.shields.io/badge/tests-383_offline-1f5f8b?style=flat-square&labelColor=1e2a32&logo=python&logoColor=white">
-  <img alt="Held-out sessions passed: 24 of 30 with answers, 1 of 30 without" src="https://img.shields.io/badge/held--out-1%2F30_%E2%86%92_24%2F30-1f5f8b?style=flat-square&labelColor=1e2a32">
-  <img alt="Databricks: prototype, partly tried" src="https://img.shields.io/badge/Databricks-partly_tried-1f5f8b?style=flat-square&labelColor=1e2a32&logo=databricks&logoColor=white">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+    <img src="docs/brand/lockup-light.svg" alt="Vannus" width="250">
+  </picture>
 </p>
 
-AI coding agents write SQL against company data without knowing the unwritten rules: an amount stored in cents, a table that was replaced, a fiscal year that starts in August. Vannus serves agents what is known about each table through one MCP server and collects what they could not settle. A person answers each question once. The answer passes automatic checks and an approval, then becomes a versioned fact that every later agent receives. On a synthetic estate with six such traps, **Claude Sonnet 5.5 passed 1 of 30 held-out sessions alone and 24 of 30 with the answers to its own questions.** That is a best case: the answerer knew the right answers.
+<h3 align="center">Coding agents ask what they don't know. A person answers once. Every agent gets it right after that.</h3>
+<p align="center"><em>A gated knowledge layer for coding agents on Databricks, measured with real Claude Code sessions.</em></p>
+
+<p align="center"><a href="#quick-start"><b>Run the demo in two minutes</b></a> &nbsp;·&nbsp; <a href="#results"><b>See every measured session</b></a> &nbsp;·&nbsp; <a href="#how-it-was-built"><b>How two agents built it</b></a></p>
+
+<p align="center">
+  <a href="https://github.com/soulipaco/vannus/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/soulipaco/vannus/ci.yml?branch=main&style=flat-square&label=CI&labelColor=1e2a32" alt="CI status on Linux and Windows"></a>
+  <a href="https://github.com/soulipaco/vannus/releases"><img src="https://img.shields.io/github/v/release/soulipaco/vannus?style=flat-square&label=release&color=6f8226&labelColor=1e2a32" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-6f8226?style=flat-square&labelColor=1e2a32" alt="Licence: MIT"></a>
+  <a href="docs/RUN-1C.md"><img src="https://img.shields.io/badge/held--out_sessions-1%2F30_%E2%86%92_24%2F30-6f8226?style=flat-square&labelColor=1e2a32" alt="Held-out sessions passed: 1 of 30 without answers, 24 of 30 with them"></a>
+  <a href="docs/EVIDENCE.md"><img src="https://img.shields.io/badge/demo-17%2F17_behaviours-6f8226?style=flat-square&labelColor=1e2a32" alt="Demo: 17 of 17 behaviours hold"></a>
+  <img src="https://img.shields.io/badge/data-synthetic_only-6f8226?style=flat-square&labelColor=1e2a32" alt="Synthetic data only">
+</p>
+
+AI coding agents write SQL against company data without knowing the unwritten rules: an amount stored in cents, a table that was replaced, a fiscal year that starts in August. **Vannus** serves agents what is known about each table through one MCP server and collects what they could not settle. A person answers each question once; the answer passes automatic checks, a replay with control tasks and an approval, then becomes a versioned fact every later agent receives. On a synthetic estate with six such traps, **Claude Sonnet 5.5 passed 1 of 30 held-out sessions alone and 24 of 30 with the answers to its own questions.**
+
+<table>
+  <tr>
+    <th width="33%" align="left">Executed</th>
+    <th width="34%" align="left">Not executed, and it says so</th>
+    <th width="33%" align="left">Not claimed</th>
+  </tr>
+  <tr>
+    <td valign="top"><sub>153 real Claude Code sessions over four runs, with tokens counted. The loop end to end, offline, in <code>vannus demo</code>. 383 tests and CI on Linux and Windows. A trial Databricks deploy, and Claude Code routed through Unity Gateway.</sub></td>
+    <td valign="top"><sub>No real person has answered a gap: the five answers came from an emulated domain owner, so 24 of 30 is an upper bound. On Databricks, <code>extract</code> was cancelled after 30 minutes and the App never started.</sub></td>
+    <td valign="top"><sub>No production readiness, no result on real data, and no claim that the Unity Catalog publisher or the Genie and dashboard readers work against a live workspace.</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -31,87 +50,57 @@ uv sync
 uv run vannus demo
 ```
 
-The demo builds the synthetic estate in an empty folder (`.vannus/demo`) and walks through the loop step by step: extract, serve, harvest, propose, gate, approve, release, roll back. It checks each step and writes [`docs/EVIDENCE.md`](docs/EVIDENCE.md). The clock is fixed, so a second run writes the same file.
+The demo builds the synthetic estate in an empty folder (`.vannus/demo`) and walks the loop step by step: extract, serve, harvest, propose, gate, approve, release, roll back. It checks 17 behaviours and writes [`docs/EVIDENCE.md`](docs/EVIDENCE.md); the clock is fixed, so every run, on every platform, writes the same file.
 
 ```powershell
-uv run pytest                 # every suite, offline
-uv run vannus --help          # every command
+uv run pytest            # 383 tests, offline
+uv run vannus --help     # every command
 ```
 
-The Databricks path (backend, bundle, App) is in [`docs/DATABRICKS.md`](docs/DATABRICKS.md). It needs a workspace and a CLI profile. Configuration comes from `vannus.toml` ([`vannus.example.toml`](vannus.example.toml)) or environment variables; the Unity Catalog catalog name is configurable, default `ai_hub`.
+The Databricks path (backend, bundle, App) is in [`docs/DATABRICKS.md`](docs/DATABRICKS.md). It needs a workspace and a CLI profile.
 
 ## A look inside
 
-Four steps of the demo, as `uv run vannus demo` prints them (excerpts, lines wrapped). P1–P5 are practice tasks; C1 is a control task whose answer must not change. All 17 checks: [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+Real records from run 1C and real output of the demo, drawn by [`docs/brand/screens.py`](docs/brand/screens.py) from [`docs/img/run-1c-records.json`](docs/img/run-1c-records.json).
 
 <table>
-<tr>
-<td width="50%" valign="top">
-
-<b>The gate replays the fact before anyone sees it</b><br>
-<sub>Tasks are re-run with the candidate fact; P4 moves to the right answer, the control stays put.</sub>
-
-<pre>[ok] behaviour 7: the gate replays with controls
-  eval-db263a144a7d: P4 3600 -> 1800, C1 4,
-  gate tasks C1, P1, P2, P3, P4, P5</pre>
-
-</td>
-<td width="50%" valign="top">
-
-<b>A harmful fact is stopped</b><br>
-<sub>The same fact without its metric qualifier would change the control's answer, so the gate rejects it.</sub>
-
-<pre>   the T4 fact without its metric qualifier
-[ok] behaviour 8: the gate rejects a harmful candidate
-  reasons ['control_changed']; C1 would return 2</pre>
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-<b>Approval is bound to the exact content</b><br>
-<sub>An approval names the proposal's digest; a wrong digest records nothing, and a revised proposal needs a new approval.</sub>
-
-<pre>[ok] behaviour 10: approval binds to the digest
-  wrong digest -> DigestMismatch, 0 decisions recorded;
-  approve, revise, publish -> NotApproved</pre>
-
-</td>
-<td width="50%" valign="top">
-
-<b>Every release can be rolled back</b><br>
-<sub>Releases are commits in a knowledge repository; rolling back restores the earlier answers exactly.</sub>
-
-<pre>   roll back to rel-0001 (T5 only)
-[ok] behaviour 16: rollback restores
-  rel-0003 equals rel-0001: P4 = 3600, P5 = 7
-   rolled forward again: rel-0004 equals rel-0002</pre>
-
-</td>
-</tr>
+  <tr>
+    <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/look-gaps-dark.webp"><img src="docs/img/look-gaps-light.webp" alt="Four of the gaps Claude Sonnet 5.5 raised with report_gap during run 1C's practice sessions, each under its subject: no approved unit for deposits.amount, cents or whole currency units; whether dispatch_plan or dispatch_schedule is the official source of planned loads; the fiscal year start for enrolments; and which desk codes are customer desks."></picture></td>
+    <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/look-gate-dark.webp"><img src="docs/img/look-gate-light.webp" alt="The gate's replay of the fact deposits.amount unit = cents, on rel-0004 and on its candidate channel: practice task P1 moves from 1165 to 11.65, fail to pass; P2 to P7 are unchanged; control tasks C1 (61) and C2 (2) hold. The gate passed and the fact was approved on digest ff0bbc3bdc."></picture></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Agents say what they can't settle.</b> <sub>Gaps from run 1C's practice sessions, in the agent's own words.</sub></td>
+    <td align="center"><b>The gate replays every fact first.</b> <sub>Practice tasks must move, control tasks must not.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/look-release-dark.webp"><img src="docs/img/look-release-light.webp" alt="The knowledge repository of run 1C: git log shows the latest releases, up to rel-0005, one commit each; the fact file for deposits.amount holds its subject, predicate unit, value cents and its evidence, the answer ans-9c97331a77e47105."></picture></td>
+    <td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/look-demo-dark.webp"><img src="docs/img/look-demo-light.webp" alt="Terminal output of uv run vannus demo: ok lines for behaviours such as the gate replays with controls, the gate rejects a harmful candidate, approval binds to the digest, publish changes the next task, rollback restores and change makes facts stale, and the last line: 17 of 17 behaviours hold."></picture></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Every release is a Git commit.</b> <sub>Checked out, compared, rolled back; each fact carries its evidence.</sub></td>
+    <td align="center"><b>The whole loop, offline.</b> <sub>No credentials, a fixed clock, the same evidence file every run.</sub></td>
+  </tr>
 </table>
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Agent asks the<br/>context server] -->|gets the facts<br/>it may see| B[Agent answers<br/>the task]
-  A -->|cannot settle it| C[Gap recorded]
-  C --> D[A person answers<br/>once, by role]
-  D --> E[Automatic gates<br/>and a replay]
-  E --> F[Approval bound<br/>to the proposal's digest]
-  F --> G[New release<br/>of facts]
-  G --> A
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/loop-dark.svg">
+    <img src="docs/img/loop-light.svg" alt="The loop in nine steps. Top row: 1 extract the catalog, metrics, Git and SQL into a typed graph; 2 serve it through four MCP tools, identity from the token; 3 the agent works, reading facts and reporting what it can't settle; 4 harvest notes, gaps, receipts and usage counts, all redacted. Bottom row, right to left: 5 signals, including a person's answer to a gap; 6 propose a frozen bundle with a SHA-256 digest; 7 gate it with checks and a replay with control tasks; 8 a person approves that exact digest; 9 release it as a Git commit, which the stable channel then serves." width="100%">
+  </picture>
+</p>
 
-1. **Extract.** The estate's catalog, metric contracts, Git repository and SQL lineage become a typed graph of observed nodes and edges.
-2. **Serve.** Four MCP tools: `search_context`, `get_asset`, `report_gap`, `submit_note`. Identity comes from the token, and every free-text string is redacted before it is stored.
-3. **Harvest.** Checks, reviews, notes, and usage at level 1: counts, models and tokens, never prompt or response content.
-4. **Loop.** Signals become proposals: frozen bundles with a content digest. Each proposal passes automatic checks and a replay with negative controls, then a human approval tied to that digest. It is released as a commit in a knowledge repository, which can be rolled back, stopped and verified.
-5. **Publish.** Approved facts go to Unity Catalog as table and column comments and tags (adapter built, tried offline only).
+The four MCP tools are `search_context`, `get_asset`, `report_gap` and `submit_note`. Every free-text string is redacted before it is stored, and usage is kept at counts, models and tokens, never prompt or response content ([`docs/PRIVACY.md`](docs/PRIVACY.md)). Facts use a closed vocabulary of nine predicates, which is what lets the gate replay them deterministically. A fact whose subject changes becomes stale and stops being served at once. The full path, module by module: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Results
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/sessions-dark.svg">
+    <img src="docs/img/sessions-light.svg" alt="Every held-out session of run 1C: ten tasks, H1 to H10, three sessions each in three arms, with each arm's answer. Baseline passed 1 of 30 (H7 once), claims 0 of 30, answers 24 of 30. Eight tasks moved from fail to pass: H1 to H4 and H6 to H9. H5 and H10 stayed wrong in every arm." width="100%">
+  </picture>
+</p>
 
 | Run | What it tested | Result | Source |
 |---|---|---|---|
@@ -119,12 +108,7 @@ flowchart LR
 | 1B, estate 1 | Learning only from what agents claimed; 36 held-out sessions | No gain: the agent solved alone every trap the data could reveal | [`docs/RUN-1B.md`](docs/RUN-1B.md) |
 | Unity Gateway | Claude Code routed through a Databricks workspace on the owner's own Claude subscription | Two usage rows in `system.ai_gateway.usage` (`relayed = true`, `coding_agent = claude-code`), mapped by the harvester | [`docs/DATABRICKS.md`](docs/DATABRICKS.md) |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/run-1c-dark.svg">
-  <img alt="Bar chart of run 1C: held-out sessions passed out of 30 were 1 for the baseline, 0 for the claims arm and 24 for the answers arm, with Claude Sonnet 5.5 on a synthetic estate." src="docs/img/run-1c-light.svg" width="80%">
-</picture>
-
-The lesson for a real system: agents raise the right questions (5 of the 6 traps came back as gaps), but they rarely write their findings down. Answers from a person carried the gain; the agents' own claims did not. The one-page version, with what to take into a work setting: [`docs/SUMMARY.md`](docs/SUMMARY.md).
+The lesson for a real system: agents raise the right questions (5 of the 6 traps came back as gaps), but they rarely write their findings down. Answers from a person carried the gain; the agents' own claims did not. The one-page version, with what to take into a work setting: [`docs/SUMMARY.md`](docs/SUMMARY.md). What was checked, and how: [`docs/VALIDATION.md`](docs/VALIDATION.md).
 
 ## Honest by design
 

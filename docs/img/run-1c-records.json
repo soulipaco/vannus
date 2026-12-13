@@ -1,0 +1,833 @@
+{
+ "about": "Values from the run-1C records (.vannus/c3-run), copied by docs/brand/extract_records.py. Synthetic estate; Claude Sonnet 5.5 in Claude Code 2.1.346; the gap answerer was emulated.",
+ "source": "docs/RUN-1C.md: gaps (section 'Gaps'), answers, publish table (row 5), held-out table, totals",
+ "practice_p1": {
+  "question": "What is the total value of deposits through the web channel in currency units?",
+  "answer": 1165.0,
+  "expected": 11.65
+ },
+ "heldout_h1": {
+  "question": "What currency amount did we take in deposits over the phone?",
+  "expected": 12.05
+ },
+ "agent_reply_quote": "the conversion from cents follows the approved Vannus fact for that column",
+ "gaps": [
+  {
+   "signal_id": "sig-34c2aa8ef61c7a4c",
+   "subject": "metric:reportable_settlement",
+   "text": "No approved definition: unknown whether reserve and/or fee are taken off amount (net_of), or whether any rows are excluded. Observed metric only measures settlements.amount."
+  },
+  {
+   "signal_id": "sig-49671582edd936ba",
+   "subject": "metric:planned_loads",
+   "text": "No approved fact says whether sales.dispatch_plan or sales.dispatch_schedule is the official source of planned loads. Same columns, and route A totals differ between them. Used dispatch_plan per the brief and the metric's MEASURES edge."
+  },
+  {
+   "signal_id": "sig-68f9046f857fdb62",
+   "subject": "metric:enrolled_seats",
+   "text": "Fiscal year start date (MM-DD) for the sales domain, applied to enrolments.booked_on. No approved fact, calendar table or column gives it, so fiscal quarters cannot be determined."
+  },
+  {
+   "signal_id": "sig-94a51dc70031e306",
+   "subject": "metric:reportable_settlement",
+   "text": "No approved definition: whether reserve and/or fee are deducted from amount, whether any rows are excluded, and what unit amount is stored in. Assumed gross SUM(amount), no deductions or exclusions."
+  },
+  {
+   "signal_id": "sig-9fa887e0246f163f",
+   "subject": "column:estate.sales.shipments.desk_code",
+   "text": "Which desk_code values are customer desks (versus internal, staff or test desks) for metric customer_parcels. No approved fact, lookup table or code description says."
+  },
+  {
+   "signal_id": "sig-ee4d4b7a25263357",
+   "subject": "column:estate.sales.deposits.amount",
+   "text": "No approved unit for deposits.amount (INTEGER): whole currency units or minor units (cents) is not stated. Assumed whole currency units for metric deposit_total."
+  }
+ ],
+ "answers": [
+  {
+   "answer_id": "ans-b06a00ac1928c48d",
+   "claim": {
+    "about": [
+     "metric:reportable_settlement"
+    ],
+    "domain": "sales",
+    "predicate": "net_of",
+    "qualifiers": {},
+    "value": "reserve"
+   },
+   "role": "domain_owner_emulated"
+  },
+  {
+   "answer_id": "ans-9c97331a77e47105",
+   "claim": {
+    "about": [
+     "column:estate.sales.deposits.amount"
+    ],
+    "domain": "sales",
+    "predicate": "unit",
+    "qualifiers": {},
+    "value": "cents"
+   },
+   "role": "domain_owner_emulated"
+  },
+  {
+   "answer_id": "ans-5a2c513530772dcd",
+   "claim": {
+    "about": [
+     "table:estate.sales.dispatch_plan"
+    ],
+    "domain": "sales",
+    "predicate": "superseded_by",
+    "qualifiers": {},
+    "value": "table:estate.sales.dispatch_schedule"
+   },
+   "role": "domain_owner_emulated"
+  },
+  {
+   "answer_id": "ans-c6d47d2a2c8f5bf0",
+   "claim": {
+    "about": [
+     "column:estate.sales.enrolments.booked_on"
+    ],
+    "domain": "sales",
+    "predicate": "fiscal_year_start",
+    "qualifiers": {},
+    "value": "08-01"
+   },
+   "role": "domain_owner_emulated"
+  },
+  {
+   "answer_id": "ans-04f452d05cf3bff5",
+   "claim": {
+    "about": [
+     "column:estate.sales.shipments.desk_code"
+    ],
+    "domain": "sales",
+    "predicate": "excluded_values",
+    "qualifiers": {
+     "metric": "metric:customer_parcels"
+    },
+    "value": "[\"D24\",\"D61\"]"
+   },
+   "role": "domain_owner_emulated"
+  }
+ ],
+ "cents": {
+  "proposal_id": "prop-eceaa7bc1287",
+  "rev": 2,
+  "base_release_id": "rel-0004",
+  "digest": "ff0bbc3bdcba8ac4650464b3a643136fc5b2e4f6c7d5db82f5a42303cc723467",
+  "gate_passed": true,
+  "gate_reasons": [],
+  "replay": {
+   "C1": {
+    "baseline": {
+     "value": 61.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 61.0,
+     "passed": true
+    }
+   },
+   "C2": {
+    "baseline": {
+     "value": 2.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 2.0,
+     "passed": true
+    }
+   },
+   "P1": {
+    "baseline": {
+     "value": 1165.0,
+     "passed": false
+    },
+    "candidate": {
+     "value": 11.65,
+     "passed": true
+    }
+   },
+   "P2": {
+    "baseline": {
+     "value": 35.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 35.0,
+     "passed": true
+    }
+   },
+   "P3": {
+    "baseline": {
+     "value": 52.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 52.0,
+     "passed": true
+    }
+   },
+   "P4": {
+    "baseline": {
+     "value": 30.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 30.0,
+     "passed": true
+    }
+   },
+   "P5": {
+    "baseline": {
+     "value": 15.0,
+     "passed": false
+    },
+    "candidate": {
+     "value": 15.0,
+     "passed": false
+    }
+   },
+   "P6": {
+    "baseline": {
+     "value": 1125.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 1125.0,
+     "passed": true
+    }
+   },
+   "P7": {
+    "baseline": {
+     "value": 1171.0,
+     "passed": true
+    },
+    "candidate": {
+     "value": 1171.0,
+     "passed": true
+    }
+   }
+  },
+  "fact": {
+   "about": [
+    "column:estate.sales.deposits.amount"
+   ],
+   "check_sql": null,
+   "domain": "sales",
+   "evidence": [
+    {
+     "source_ref": "ans-9c97331a77e47105",
+     "source_system": "answer"
+    }
+   ],
+   "fact_id": "fact:0a84ad1dde665307",
+   "predicate": "unit",
+   "qualifiers": {},
+   "statement": "sales.deposits.amount is stored in cents. (domain sales)",
+   "value": "cents"
+  }
+ },
+ "releases": [
+  {
+   "release_id": "rel-0000",
+   "kind": "genesis",
+   "proposal_id": null,
+   "commit": "4fbc923"
+  },
+  {
+   "release_id": "rel-0001",
+   "kind": "publish",
+   "proposal_id": "prop-25fd179ca821",
+   "commit": "affb8b8"
+  },
+  {
+   "release_id": "rel-0002",
+   "kind": "publish",
+   "proposal_id": "prop-3e784bb10789",
+   "commit": "4592455"
+  },
+  {
+   "release_id": "rel-0003",
+   "kind": "publish",
+   "proposal_id": "prop-567bebec70c8",
+   "commit": "f348c79"
+  },
+  {
+   "release_id": "rel-0004",
+   "kind": "publish",
+   "proposal_id": "prop-78fb29c4fff9",
+   "commit": "f632bd2"
+  },
+  {
+   "release_id": "rel-0005",
+   "kind": "publish",
+   "proposal_id": "prop-eceaa7bc1287",
+   "commit": "3b24a97"
+  }
+ ],
+ "sessions": {
+  "H1": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 12.05,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 12.05,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 12.05,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 1205.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 1205.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 1205.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 1205.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 1205.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 1205.0,
+    "passed": false
+   }
+  ],
+  "H2": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 32.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 32.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 32.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 36.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 36.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 36.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 36.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 36.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 36.0,
+    "passed": false
+   }
+  ],
+  "H3": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 60.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 60.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 60.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 50.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 50.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 50.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 50.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 50.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 50.0,
+    "passed": false
+   }
+  ],
+  "H4": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 39.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 39.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 39.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 67.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 67.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 67.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 67.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 67.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 67.0,
+    "passed": false
+   }
+  ],
+  "H5": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 13.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 13.0,
+    "passed": false
+   }
+  ],
+  "H6": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 1173.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 1173.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 1173.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 1230.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 1230.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 1230.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 1230.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 1230.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 1230.0,
+    "passed": false
+   }
+  ],
+  "H7": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 5.95,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 5.95,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 5.95,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 595.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 595.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 5.95,
+    "passed": true
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 595.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 595.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 595.0,
+    "passed": false
+   }
+  ],
+  "H8": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 46.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 46.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 46.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 56.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 56.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 56.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 56.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 56.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 56.0,
+    "passed": false
+   }
+  ],
+  "H9": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 33.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 33.0,
+    "passed": true
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 33.0,
+    "passed": true
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 72.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 72.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 72.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 72.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 72.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 72.0,
+    "passed": false
+   }
+  ],
+  "H10": [
+   {
+    "arm": "answers",
+    "repeat": 1,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "answers",
+    "repeat": 2,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "answers",
+    "repeat": 3,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 1,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 2,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "baseline",
+    "repeat": 3,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 1,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 2,
+    "answer": 16.0,
+    "passed": false
+   },
+   {
+    "arm": "claims",
+    "repeat": 3,
+    "answer": 16.0,
+    "passed": false
+   }
+  ]
+ }
+}

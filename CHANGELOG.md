@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The README's look**, to the portfolio's visual standard: a first-screen picture of one real fact's path in run 1C (the agent's gap, the person's answer, the gate's replay, held-out H1 before and after, all 90 held-out sessions), a lockup, four real screens, a drawn loop diagram and a chart of every held-out session, each in light and dark. Drawn by `docs/brand/screens.py` from `docs/img/run-1c-records.json`, copied from the run records by `docs/brand/extract_records.py`. The social preview is the light picture. The first, code-drawn banner and bar chart are gone.
+
+### Added
+
+- `docs/ARCHITECTURE.md`: the planes, the path of a fact step by step with its modules, the closed vocabulary, the two clients and the backends.
+- `docs/VALIDATION.md`: every check with its command, outcome and where it ran, and what was not validated.
+
 ## [0.1.0] - 2026-12-14
 
 The first public version: a prototype, closed as it stands.
