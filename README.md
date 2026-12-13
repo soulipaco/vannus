@@ -4,7 +4,7 @@ A self-improving knowledge layer on top of governed coding-agent usage on Databr
 
 **Result (phase 1c, [`docs/RUN-1C.md`](docs/RUN-1C.md)):** on held-out tasks, Claude Sonnet 5.5 got **1 of 30** sessions right alone and **24 of 30** with answers to the questions it had raised: 8 of 10 tasks went from wrong to right, against a threshold of 4 fixed beforehand. This is a best case: the answers came from an emulated answerer that knew the right ones. An earlier run, learning only from what agents claimed, showed no gain ([`docs/RUN-1B.md`](docs/RUN-1B.md)). **The one-page summary, with what to take into a real system: [`docs/SUMMARY.md`](docs/SUMMARY.md).**
 
-**Maturity: prototype, phase 1 done (1a, 1b, 1c); runs locally on synthetic data; no Databricks workspace yet (phase 2).** The loop runs end to end on a laptop. A deterministic model-free client and real headless Claude Code sessions (153 so far, one model, one client version) both exercise it. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
+**Maturity: prototype. Phase 1 done (1a, 1b, 1c), local, synthetic data. Phase 2 (Databricks) built and partly tried on a trial workspace, see below.** The loop runs end to end on a laptop. A deterministic model-free client and real headless Claude Code sessions (153 so far, one model, one client version) both exercise it. No real workspace or person is involved. Agents working in this repository: read [`AGENTS.md`](AGENTS.md).
 
 ## What phase 1a does
 
@@ -37,6 +37,27 @@ The specification is `design/DESIGN.md` §7 in the coordinating repository; this
 - **Publish order and `subsumed`**: overlapping proposals publish in a fixed order (answers, corrections, checked claims, supported claims). A proposal made redundant by an earlier release is marked `subsumed`, not failed.
 - **`estate2`** (`--estate-set estate2`): a second synthetic estate whose six traps the data cannot reveal (unit, replaced table, fiscal calendar, hidden exclusion, code alias, metric definition), with a handbook only the answerer reads. Four predicates were added: `fiscal_year_start`, `excluded_values`, `value_alias`, `net_of`.
 - **Three-arm measurement**: `vannus measure` runs baseline, claims and answers arms, each pinned by the operator to a release ([`bench/plan.1c.toml`](bench/plan.1c.toml)). A baseline-only plan checks the headroom first ([`docs/HEADROOM-1C.md`](docs/HEADROOM-1C.md)).
+
+## Phase 2: Databricks (prototype, partly tried)
+
+Built:
+- a Databricks backend through the SQL Statement Execution API, beside DuckDB;
+- a bundle with two targets;
+- the context server as a Databricks App;
+- a Unity Catalog publisher (comments and tags);
+- Genie and dashboard extractors;
+- a Unity Gateway usage harvester.
+
+All of it is tested offline (416 tests); details in [`docs/DATABRICKS.md`](docs/DATABRICKS.md).
+
+Tried on a 14-day trial workspace (GCP), 2026-12-13:
+- **Claude Code through Unity Gateway on the owner's own Claude subscription works.** Its usage reaches `system.ai_gateway.usage` (`relayed = true`, `coding_agent = claude-code`). The harvester's projection maps those live rows.
+- **The bundle deploys** (jobs, App, schema, volume) after three fixes, in commit `53b8bd5`.
+- **Estate build and `init` ran on serverless jobs.**
+- **Not finished:**
+  - `extract` found 384 nodes on Databricks against about 46 locally, probably because it also reads system views. It sends one statement per row, so it was cancelled after 30 minutes.
+  - The harvest job ran but accepted 0 rows; not investigated.
+  - The App was deployed but never started.
 
 ## Run it
 
