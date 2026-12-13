@@ -1,7 +1,7 @@
-<!-- Hero banner (light and dark) goes here: made in the portfolio workspace's design step
-     (docs/VISUAL_STANDARD.md, docs/IMAGES_WITH_CODEX.md), files in docs/brand/. -->
-
-# Vannus
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
+  <img alt="Vannus banner: three questions an agent could not settle are answered once, become an approved fact, and every later agent gets it right; held-out sessions passed went from 1 of 30 to 24 of 30 in a synthetic test." src="docs/brand/banner-light.svg" width="100%">
+</picture>
 
 <h3 align="center">Coding agents ask about what they don't know; a person answers once; every agent gets it right after that.</h3>
 <p align="center"><i>A gated knowledge layer for coding agents on Databricks, measured with real Claude Code sessions.</i></p>
@@ -68,6 +68,11 @@ flowchart LR
 | 1C, estate 2 | Six traps the data cannot reveal; 90 held-out Claude Code sessions in three arms | Baseline **1 of 30**, claims **0 of 30**, answers **24 of 30**. **8 of 10 tasks** moved from fail to pass, against a threshold of 4 fixed before the run | [`docs/RUN-1C.md`](docs/RUN-1C.md) |
 | 1B, estate 1 | Learning only from what agents claimed; 36 held-out sessions | No gain: the agent solved alone every trap the data could reveal | [`docs/RUN-1B.md`](docs/RUN-1B.md) |
 | Unity Gateway | Claude Code routed through a Databricks workspace on the owner's own Claude subscription | Two usage rows in `system.ai_gateway.usage` (`relayed = true`, `coding_agent = claude-code`), mapped by the harvester | [`docs/DATABRICKS.md`](docs/DATABRICKS.md) |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/run-1c-dark.svg">
+  <img alt="Bar chart of run 1C: held-out sessions passed out of 30 were 1 for the baseline, 0 for the claims arm and 24 for the answers arm, with Claude Sonnet 5.5 on a synthetic estate." src="docs/img/run-1c-light.svg" width="80%">
+</picture>
 
 The lesson for a real system: agents raise the right questions (5 of the 6 traps came back as gaps), but they rarely write their findings down. Answers from a person carried the gain; the agents' own claims did not. The one-page version, with what to take into a work setting: [`docs/SUMMARY.md`](docs/SUMMARY.md).
 
