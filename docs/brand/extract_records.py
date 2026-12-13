@@ -9,7 +9,6 @@ Run once, from the repository root, on a machine that holds the run records:
 """
 
 import json
-import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path

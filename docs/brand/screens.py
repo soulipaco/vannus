@@ -93,7 +93,6 @@ def hero(t: dict) -> str:
     totals = {a: [r["passed"] for k, rows in DATA["sessions"].items() for r in rows if r["arm"] == a]
               for a in ("baseline", "claims", "answers")}
     unchanged = [k for k in rep if k.startswith("P") and k != "P1" and rep[k]["baseline"]["value"] == rep[k]["candidate"]["value"]]
-    rel = cents["base_release_id"]
     out_rel = next(r for r in DATA["releases"] if r["proposal_id"] == cents["proposal_id"])
 
     def step(n, title):
