@@ -1,0 +1,5 @@
+# The Vannus wheel, built into ./wheels by the bundle's artifact step
+# (bundle/databricks.yml, `uv build --wheel --out-dir app/wheels`).
+# Whether the Apps runtime installs a wheel by relative path is unverified.
+./wheels/vannus-0.1.0-py3-none-any.whl
+uvicorn

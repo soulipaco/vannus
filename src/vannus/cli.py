@@ -27,6 +27,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--data-dir", help="override data_dir from the configuration")
     p.add_argument("--estate-set", choices=["estate1", "estate2"],
                    help="override estate_set from the configuration (which synthetic estate)")
+    p.add_argument("--backend", choices=["duckdb", "databricks"], help="override backend from the configuration")
+    p.add_argument("--catalog", help="override catalog (the knowledge layer's catalog)")
+    p.add_argument("--estate-catalog", help="override estate_catalog (the estate's catalog)")
+    p.add_argument("--warehouse-id", help="databricks backend: the SQL warehouse id (default: warehouse_id, "
+                                          "$VANNUS_WAREHOUSE_ID)")
+    p.add_argument("--profile", help="databricks backend: the Databricks CLI profile (default: databricks_profile, "
+                                     "$DATABRICKS_CONFIG_PROFILE, else the SDK's default authentication)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init", help="create the store, the genesis release and the knowledge repository")
@@ -109,6 +116,12 @@ def _parser() -> argparse.ArgumentParser:
     ga.add_argument("--domain", help="--fact: the business area (default sales)")
     ga.add_argument("--reason", help="--not-an-issue: why the gap is not an issue")
 
+    hv = sub.add_parser("harvest", help="phase 2: read usage from the workspace").add_subparsers(dest="sub",
+                                                                                                 required=True)
+    gu = hv.add_parser("gateway-usage", help="Unity Gateway usage (system.ai_gateway.usage), level 1 only; "
+                                             "databricks backend")
+    gu.add_argument("--hours", type=float, default=24.0, help="the window: the last N hours, ending now (UTC)")
+
     rl = sub.add_parser("release", help="publish, roll back, stop").add_subparsers(dest="sub", required=True)
     rl.add_parser("publish").add_argument("id")
     rb = rl.add_parser("rollback")
@@ -153,6 +166,10 @@ def run(argv: list[str] | None = None) -> int:
         overrides["data_dir"] = args.data_dir
     if args.estate_set:
         overrides["estate_set"] = args.estate_set
+    for flag, key in (("backend", "backend"), ("catalog", "catalog"), ("estate_catalog", "estate_catalog"),
+                      ("warehouse_id", "warehouse_id"), ("profile", "databricks_profile")):
+        if getattr(args, flag):
+            overrides[key] = getattr(args, flag)
     if args.cmd == "serve" and args.note_preview:
         overrides["note_preview"] = args.note_preview
     if args.cmd in ("pilot", "measure"):
@@ -163,6 +180,12 @@ def run(argv: list[str] | None = None) -> int:
 
     if args.cmd == "demo":
         from vannus.demo import run_demo
+
+        if any(getattr(args, f) for f in ("backend", "catalog", "estate_catalog", "warehouse_id", "profile")):
+            # run_demo reads its own configuration (VANNUS_CONFIG, else ./vannus.toml).
+            print("error: demo ignores --backend/--catalog/--estate-catalog/--warehouse-id/--profile; set them "
+                  "in the file VANNUS_CONFIG points at", file=sys.stderr)
+            return 2
 
         data_dir = Path(args.data_dir) if args.data_dir else cfg.data_path / "demo"
         try:
@@ -290,6 +313,8 @@ def run(argv: list[str] | None = None) -> int:
                 print(f"{args.id} is now rev {review.rebase(store, args.id)}")
         elif args.cmd == "gap":
             return _gap(store, cfg, args)
+        elif args.cmd == "harvest":
+            return _harvest_gateway(store, cfg, args)
         elif args.cmd == "release":
             from vannus.loop import release
 
@@ -309,6 +334,25 @@ def run(argv: list[str] | None = None) -> int:
             _print(measure(store, cfg, args.plan))
     finally:
         store.close()
+    return 0
+
+
+def _harvest_gateway(store, cfg, args) -> int:
+    """``vannus harvest gateway-usage``: one half-open UTC window, ending now."""
+    from datetime import datetime, timedelta, timezone
+
+    from vannus.harvest.gateway_usage import ensure_relayed_column, harvest_gateway_usage
+
+    if cfg.backend != "databricks":
+        print("error: harvest gateway-usage reads system.ai_gateway.usage; it needs backend = databricks",
+              file=sys.stderr)
+        return 2
+    if not args.hours > 0:
+        print("error: --hours must be positive", file=sys.stderr)
+        return 2
+    end = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    ensure_relayed_column(store)
+    _print(harvest_gateway_usage(store, cfg, store.executor(), end - timedelta(hours=args.hours), end))
     return 0
 
 

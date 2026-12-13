@@ -1,0 +1,94 @@
+# Serverless jobs. Every task runs the `vannus` console script from the wheel,
+# with the databricks backend. At most one run per job at a time, and no job
+# has more than three tasks, so all of them together stay within Free
+# Edition's five concurrent job tasks. Nothing is scheduled: each run is
+# started by hand (after the owner's yes).
+
+resources:
+  jobs:
+    vannus_estate_load:
+      name: vannus-estate-load
+      description: Build the synthetic estate, create the knowledge tables and the genesis release, extract observed rows.
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: vannus
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../../app/wheels/vannus-0.1.0-py3-none-any.whl
+      tasks:
+        - task_key: estate_build
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", estate, build]
+        - task_key: init
+          depends_on: [{task_key: estate_build}]
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", init]
+        - task_key: extract
+          depends_on: [{task_key: init}]
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", extract]
+
+    vannus_harvest:
+      name: vannus-harvest
+      description: Unity Gateway usage of the last 24 hours into harvest_restricted.usage_request and harvest.usage_daily (level 1 only).
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: vannus
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../../app/wheels/vannus-0.1.0-py3-none-any.whl
+      tasks:
+        - task_key: gateway_usage
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", harvest, gateway-usage, --hours, "24"]
+
+    vannus_loop:
+      name: vannus-loop
+      description: The model-free loop's unattended half - collect signals, draft proposals. Gating, review and publishing stay manual.
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: vannus
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../../app/wheels/vannus-0.1.0-py3-none-any.whl
+      tasks:
+        - task_key: signals
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", loop, signals]
+        - task_key: propose
+          depends_on: [{task_key: signals}]
+          environment_key: vannus
+          python_wheel_task:
+            package_name: vannus
+            entry_point: vannus
+            parameters: [--backend, databricks, --warehouse-id, "${var.warehouse_id}", --catalog, "${var.catalog}",
+                         --estate-catalog, "${var.estate_catalog}", --estate-set, "${var.estate_set}",
+                         --data-dir, "${var.data_dir}", loop, propose]

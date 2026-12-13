@@ -1,5 +1,10 @@
 """The store: one DuckDB connection with the Vannus database attached as
 ``{catalog}`` and the synthetic estate attached as ``{estate}`` (DESIGN §7.4–7.5).
+
+With ``backend = "databricks"`` (phase 2) ``open_store`` returns a
+``vannus.backend.databricks.DatabricksStore`` instead: the same methods, run on
+a SQL warehouse, with ``{catalog}`` and ``{estate}`` as two Unity Catalog
+catalogs.
 """
 
 from __future__ import annotations
@@ -84,6 +89,16 @@ class Store:
             return None
         return next(iter(rows[0].values()))
 
+    def executor(self) -> Callable[[str], list[dict]]:
+        """Run one statement (placeholders rendered here) and return its rows:
+        the shape the phase-2 publisher, extractors and harvester use, on
+        either backend."""
+        return lambda sql: self.query(sql)
+
+    def prepare(self) -> None:
+        """Nothing to create on DuckDB: ``open_store`` attaches both files.
+        (The Databricks store creates its two catalogs here.)"""
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """All or nothing: used where a refused operation must change no state."""
@@ -118,8 +133,22 @@ def open_store(cfg: Config, estate_read_only: bool = False) -> Store:
     ``estate_read_only`` attaches the estate read-only. ``vannus serve`` uses
     it: DuckDB lets several processes open a file read-only together, but a
     read-write opener locks out every other process, including the bench
-    server (``vannus bench-serve``)."""
+    server (``vannus bench-serve``).
+
+    With ``backend = "databricks"`` this returns a ``DatabricksStore``;
+    ``estate_read_only`` is then a matter of Unity Catalog grants, not of the
+    connection, and is ignored."""
     cfg.data_path.mkdir(parents=True, exist_ok=True)
+    if cfg.backend == "databricks":
+        from vannus.backend.databricks import open_databricks_store
+
+        existing = _OPEN.get(str(cfg.data_path))
+        if existing is not None and not existing.closed:
+            existing.close()
+        dstore = open_databricks_store(cfg)
+        _OPEN[str(cfg.data_path)] = dstore  # type: ignore[assignment]
+        migrate_store(dstore)  # type: ignore[arg-type]
+        return dstore  # type: ignore[return-value]
     existing = _OPEN.get(str(cfg.data_path))
     if existing is not None and not existing.closed:
         # One connection per data directory per process: DuckDB refuses to
@@ -174,6 +203,16 @@ def estate_executor(cfg: Config) -> Iterator[Callable[[str], list[dict]]]:
         yield lambda sql: store.query(sql)
         return
     cfg.data_path.mkdir(parents=True, exist_ok=True)
+    if cfg.backend == "databricks":
+        from vannus.backend.databricks import open_databricks_store
+
+        dstore = open_databricks_store(cfg)
+        try:
+            dstore.execute(f"CREATE CATALOG IF NOT EXISTS {cfg.estate_catalog}")
+            yield dstore.executor()
+        finally:
+            dstore.close()
+        return
     con = duckdb.connect(":memory:")
     try:
         con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}")
@@ -206,6 +245,7 @@ def init_store(store: Store, cfg: Config, now: datetime | None = None) -> None:
     """Create every table of §7.4, the type registry, the genesis release, the
     ``stable`` channel and the knowledge repository. Idempotent."""
     ts = utc_now(now)
+    store.prepare()
     for name in SQL_FILES:
         text = read_package_text("vannus.sql", name)
         for stmt in split_statements(text):

@@ -1,0 +1,21 @@
+# Unity Catalog objects the jobs need before their first run. The two catalogs
+# themselves are created by `vannus init` / `vannus estate build`
+# (CREATE CATALOG IF NOT EXISTS), so this file only adds the schema and volume
+# that hold the jobs' working directory (data_dir). The schema is created in
+# the knowledge catalog, so that catalog must exist before `bundle deploy`
+# (docs/DATABRICKS.md, deploy order).
+
+resources:
+  schemas:
+    vannus_runtime:
+      catalog_name: ${var.catalog}
+      name: vannus_runtime
+      comment: Vannus job working files (estate and knowledge Git repositories). Synthetic data only.
+
+  volumes:
+    vannus_files:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.vannus_runtime.name}
+      name: files
+      volume_type: MANAGED
+      comment: Vannus data_dir for the jobs.

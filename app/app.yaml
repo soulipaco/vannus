@@ -1,0 +1,17 @@
+# Databricks App: the Vannus context server (MCP over Streamable HTTP at /mcp).
+# No host, id or token here. The warehouse id comes from the App's SQL
+# warehouse resource (key "sql-warehouse", declared in bundle/resources/app.yml).
+# The bundle's app resource sets the same variables from its own variables;
+# these values are the defaults. Status: unverified on a workspace.
+command: ["python", "app.py"]
+env:
+  - name: VANNUS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: VANNUS_CATALOG
+    value: ai_hub
+  - name: VANNUS_ESTATE_CATALOG
+    value: estate
+  - name: VANNUS_ESTATE_SET
+    value: estate1
+  - name: VANNUS_DATA_DIR
+    value: .vannus

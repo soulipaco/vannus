@@ -19,6 +19,8 @@ from vannus.errors import ConfigError
 DEFAULT_CATALOG = "ai_hub"
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_WAREHOUSE_RE = re.compile(r"^[A-Za-z0-9]{1,64}$")
+_PROFILE_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,13 @@ class Config:
     # Phase 1c: which synthetic estate (package data) to use. ``estate1`` is
     # the phase-1 estate and is the default; ``estate2`` needs ``vannus.estate2``.
     estate_set: str = "estate1"
+    # Phase 2, backend = "databricks": the SQL warehouse every statement runs
+    # on, and the Databricks CLI profile to authenticate with. Never commit
+    # either: set them in a git-ignored vannus.toml or through VANNUS_WAREHOUSE_ID
+    # and DATABRICKS_CONFIG_PROFILE. An empty profile means the SDK's default
+    # authentication (inside a Databricks App: the App's service principal).
+    warehouse_id: str = ""
+    databricks_profile: str = ""
 
     # Paths derived from data_dir -------------------------------------------
     @property
@@ -128,10 +137,17 @@ def _validate(values: dict[str, Any]) -> dict[str, Any]:
             raise ConfigError(f"invalid {key} name: {v!r}")
     if out["catalog"].lower() == out["estate_catalog"].lower():
         raise ConfigError("catalog and estate_catalog must differ")
-    if out["backend"] == "databricks":
-        raise ConfigError("backend 'databricks' is phase 2; phase 1 runs on duckdb only")
-    if out["backend"] != "duckdb":
+    if out["backend"] not in ("duckdb", "databricks"):
         raise ConfigError(f"unknown backend: {out['backend']!r}")
+    for key in ("warehouse_id", "databricks_profile"):
+        if not isinstance(out[key], str):
+            raise ConfigError(f"{key} must be a string")
+    if out["warehouse_id"] and not _WAREHOUSE_RE.match(out["warehouse_id"]):
+        raise ConfigError("warehouse_id must be a warehouse id (letters and digits)")
+    if out["databricks_profile"] and not _PROFILE_RE.match(out["databricks_profile"]):
+        raise ConfigError("databricks_profile must be a profile name")
+    if out["backend"] == "databricks" and not out["warehouse_id"]:
+        raise ConfigError("backend 'databricks' needs warehouse_id (or env VANNUS_WAREHOUSE_ID)")
     dd = out["data_dir"]
     if not isinstance(dd, (str, os.PathLike)) or str(dd) == "":
         raise ConfigError(f"invalid data_dir: {dd!r}")
@@ -185,7 +201,9 @@ def load_config(path: str | os.PathLike | None = None, **overrides: Any) -> Conf
 
     Order, later wins: defaults, the file (``path``, else ``VANNUS_CONFIG``,
     else ``./vannus.toml`` if it exists), ``VANNUS_CATALOG``, then
-    ``overrides``. Raises ``ConfigError`` for an unknown key, an invalid
+    ``overrides``. ``VANNUS_WAREHOUSE_ID`` and ``DATABRICKS_CONFIG_PROFILE``
+    fill ``warehouse_id`` and ``databricks_profile`` when the file leaves
+    them empty. Raises ``ConfigError`` for an unknown key, an invalid
     catalog name or a value out of range.
     """
     values: dict[str, Any] = {f.name: getattr(Config(), f.name) for f in fields(Config)}
@@ -207,6 +225,12 @@ def load_config(path: str | os.PathLike | None = None, **overrides: Any) -> Conf
     env_catalog = os.environ.get("VANNUS_CATALOG")
     if env_catalog:
         values["catalog"] = env_catalog
+    env_warehouse = os.environ.get("VANNUS_WAREHOUSE_ID")
+    if env_warehouse and not values.get("warehouse_id"):
+        values["warehouse_id"] = env_warehouse
+    env_profile = os.environ.get("DATABRICKS_CONFIG_PROFILE")
+    if env_profile and not values.get("databricks_profile"):
+        values["databricks_profile"] = env_profile
     env_cli = os.environ.get("VANNUS_AGENT_CLI")
     if env_cli and not values.get("agent_cli"):
         values["agent_cli"] = env_cli

@@ -1,0 +1,63 @@
+# Vannus phase 2: a Databricks Asset Bundle with two targets.
+#
+#   free   Free Edition workspace (AWS), CLI profile DEFAULT
+#   trial  14-day trial workspace (GCP europe-west3), CLI profile trial
+#
+# No host, workspace id, warehouse id or token in this file: each target names
+# a CLI profile, and the warehouse is looked up by name at validate/deploy time.
+# Run from this folder:
+#
+#   databricks bundle validate -t free
+#   databricks bundle validate -t trial
+#
+# Deploying, running or destroying needs the owner's yes per target
+# (docs/DATABRICKS.md). Status: validated only; nothing deployed.
+
+bundle:
+  name: vannus
+
+include:
+  - resources/*.yml
+
+# The bundle lives in bundle/; the code it ships lives one level up.
+sync:
+  paths:
+    - ../src
+    - ../app
+
+variables:
+  catalog:
+    description: Unity Catalog catalog of the knowledge layer (loop, harvest, ontology schemas).
+    default: ai_hub
+  estate_catalog:
+    description: Unity Catalog catalog of the synthetic estate; always separate from catalog.
+    default: estate  # the task files name sources as table:estate.…; another name breaks demo behaviours (P2-build hand-off)
+  estate_set:
+    description: Which synthetic estate to load (estate1 or estate2).
+    default: estate1
+  warehouse_name:
+    description: Name of the SQL warehouse every statement runs on (both workspaces have one serverless starter warehouse).
+    default: Serverless Starter Warehouse
+  warehouse_id:
+    description: Id of that warehouse, looked up by name; never written into a file.
+    lookup:
+      warehouse: ${var.warehouse_name}
+  data_dir:
+    description: Working directory of the jobs (estate and knowledge Git repositories), on a Unity Catalog volume.
+    default: /Volumes/${var.catalog}/vannus_runtime/files/data
+
+# The wheel the jobs and the App install. Built by `bundle deploy`, not by validate.
+artifacts:
+  vannus_wheel:
+    type: whl
+    path: ..
+    build: uv build --wheel --out-dir app/wheels
+
+targets:
+  free:
+    default: true
+    workspace:
+      profile: DEFAULT
+  trial:
+    workspace:
+      profile: trial

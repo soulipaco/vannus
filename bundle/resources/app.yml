@@ -1,0 +1,30 @@
+# The context server as a Databricks App (app/). The App's service principal
+# gets CAN_USE on the warehouse through the resource below; its grants on the
+# two catalogs are a separate step (docs/DATABRICKS.md). The App stops 24 hours
+# after a start or redeploy on Free Edition.
+
+resources:
+  apps:
+    vannus_context:
+      name: mcp-vannus
+      description: Vannus context server - approved and observed knowledge about the synthetic estate, over MCP.
+      source_code_path: ../../app
+      config:
+        command: ["python", "app.py"]
+        env:
+          - name: VANNUS_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: VANNUS_CATALOG
+            value: ${var.catalog}
+          - name: VANNUS_ESTATE_CATALOG
+            value: ${var.estate_catalog}
+          - name: VANNUS_ESTATE_SET
+            value: ${var.estate_set}
+          - name: VANNUS_DATA_DIR
+            value: .vannus
+      resources:
+        - name: sql-warehouse
+          description: The warehouse every statement runs on.
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
