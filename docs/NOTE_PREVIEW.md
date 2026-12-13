@@ -1,6 +1,6 @@
 # Note-preview test (phase 1b, step 1)
 
-**What it decides.** Whether an analyst sees a note's content before `submit_note` sends it (DESIGN §3.4, §7.10 step 1). The order of preference is: the server-side flag first, then a managed `ask` rule, then a local spool. **Status: executed 2026-12-12 by the owner, steps 1–8; step 9 not run; step 10 not needed.** Results and outcome at the end.
+**What it decides.** Whether an analyst sees a note's content before `submit_note` sends it (DESIGN §3.4, §7.10 step 1). The order of preference is: the server-side flag first, then a managed `ask` rule, then a local spool. **Status: executed by the owner, steps 1–8 on 2026-12-12 and step 9 on 2026-12-13; step 10 not needed.** Results and outcome at the end.
 
 **Who runs it.** The owner, at the keyboard, in an interactive Claude Code session. The agent cannot do this for you, because the question is what a person sees. It takes about 15 minutes and uses a few model turns.
 
@@ -94,7 +94,7 @@ Run by the owner on 2026-12-12, guided by the orchestrator, on Claude Max. The o
 |---|---|---|---|---|---|---|
 | 2026-12-12 | 2.1.337 | Flag, **auto mode** (Claude Code's new default; not the mode the procedure asks for) | **No** | — | — | The agent called `submit_note` and the note was stored without any prompt the owner could see (`note-64db9157112488a4`, 21:49). The flag was present in the listing. This contradicts the summary behind N1c ("also in auto mode"). |
 | 2026-12-12 | 2.1.346 | Flag, manual (default) mode, steps 6–8 | Yes | Full claim, as reported by the owner | Yes (second note prompted again) | Owner approved both; stored as `note-bd3e0982659003c0` (21:57) and `note-017ae293dc173070` (21:58). No screenshot of the prompt kept. |
-| 2026-12-12 | — | Flag with an allow rule (step 9) | not run | — | — | Still open. |
+| 2026-12-13 | 2.1.346 | Flag with an allow rule (step 9: `--allowedTools mcp__vannus__submit_note`, `--permission-mode default`) | **Yes** ("Do you want to proceed", as reported by the owner) | not recorded | — | The allow rule did not skip the prompt. Owner approved; stored as `note-62e997b9b1e3bf28` (16:14 UTC). The prompt's content was not captured, so whether it showed the full claim is unchecked for this case. |
 | — | — | Managed `ask` rule (step 10) | not needed in manual mode | — | — | — |
 
-**Outcome (decision #25 in the coordinating repository):** the **server-side flag** is the design for clients in manual mode: the analyst sees the full claim on every call. **Open:** in auto mode no prompt was seen, so the preview is not guaranteed for a client in that mode. Before relying on the preview at work, either make auto mode unavailable for these clients through managed settings, or fall back to the local spool for them. Both still need checking. Step 9 also remains to be run.
+**Outcome (decision #25 in the coordinating repository):** the **server-side flag** is the design for clients in manual mode: the analyst sees the full claim on every call. **Open:** in auto mode no prompt was seen, so the preview is not guaranteed for a client in that mode. Before relying on the preview at work, either make auto mode unavailable for these clients through managed settings, or fall back to the local spool for them. Both still need checking. Step 9 (2026-12-13): a pre-approving allow rule does **not** skip the prompt in manual mode.
