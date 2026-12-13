@@ -178,12 +178,12 @@ Every tool Vannus uses, and what it does here.
 
 | | Its part in Vannus |
 |---|---|
-| **Made by** | |
+| **Made&nbsp;by&nbsp;two&nbsp;agents** | |
 | ![Claude Code](https://img.shields.io/badge/Claude_Code-Opus-D97757?style=flat-square&logo=claude&logoColor=white) | The orchestrator and the implementation lane: phases 1 and 2, the measurement tooling, the Databricks backend, bundle and App; reviewed every lane and made every commit. Claude Fable ran the first, design phase. |
 | ![Codex](https://img.shields.io/badge/Codex-OpenAI-10A37F?style=flat-square) | The second lane: an independent design, the contract tests, estate 2 and its traps, the Unity Catalog publisher, the Genie and dashboard readers and the Unity Gateway usage harvester. |
-| **Under test** | |
+| **The&nbsp;agent&nbsp;under&nbsp;test** | |
 | ![Claude Code](https://img.shields.io/badge/Claude_Code-Sonnet-D97757?style=flat-square&logo=claude&logoColor=white) | The agent in every measured run: 153 headless sessions, connected through the plugin in [`plugin/`](plugin/). |
-| **The project** | |
+| **What&nbsp;it&nbsp;runs&nbsp;on** | |
 | ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white) | The package, its command line (`vannus`) and every script. |
 | ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) | Installs and runs it: `uv run vannus demo`. |
 | ![MCP](https://img.shields.io/badge/MCP-Python_SDK-1e2a32?style=flat-square) | The context server's four tools, over Streamable HTTP on `127.0.0.1`. |
