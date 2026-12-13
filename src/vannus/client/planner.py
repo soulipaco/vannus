@@ -9,17 +9,42 @@ imports nothing from ``vannus.estate`` or ``vannus.bench``, never sees
 The planner first builds a *plan descriptor* (the same closed vocabulary that
 check receipts carry: ``metric``, ``metric_rev``, ``sources``, ``join_key``,
 ``strategy``, ``row_filters``, ``unit_conversion``) and renders SQL from it.
-Only the five rewrites of §7.7 exist; a fact with any other predicate, or in
+Only the rewrites of §7.7 exist; a fact with any other predicate, or in
 another domain than the task's, is ignored.
+
+Phase 1c (decision #30) adds:
+
+- **Contract metrics.** A metric without a base template below is planned
+  from its served metric contract alone, over its one source table ``t``: the
+  sum of its ``MEASURES`` column, or, without a measure, ``COUNT(DISTINCT
+  <grain>)`` when the grain names a column of the table (else ``COUNT(*)``).
+  Each parameter that names a column of the table becomes ``t.<p> = :<p>``.
+  The parameters ``fiscal_year`` and ``quarter`` (when they are not columns)
+  select a fiscal quarter on the table's one date column: the year starts on
+  January 1 unless a fact says otherwise; quarter ``q`` runs from that start
+  plus ``3 (q - 1)`` months, inclusive, to three months later, exclusive.
+- **Four rewrites** on single-table plans: ``fiscal_year_start`` (the date
+  column's ``MM-DD`` moves the fiscal origin), ``excluded_values`` (``t.<col>
+  NOT IN (...)``, for the qualifier's metric or, without one, every metric
+  over the table), ``value_alias`` (a parameter filter on the column whose
+  value is the fact's value also matches the alias), ``net_of`` (the
+  measure becomes ``measure - <col>`` per row, for that metric).
+
+Every value these rewrites use comes from a served fact; the code holds no
+estate's rules.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-SUPPORTED_PREDICATES = ("unit", "superseded_by", "unique_key", "join_role", "soft_delete_column")
+SUPPORTED_PREDICATES = ("unit", "superseded_by", "unique_key", "join_role", "soft_delete_column",
+                        "fiscal_year_start", "excluded_values", "value_alias", "net_of")
 MAX_SUPERSEDE_HOPS = 3
+FISCAL_PARAMS = ("fiscal_year", "quarter")
+_DATE_TYPES = ("DATE", "TIMESTAMP")
 
 # Base templates (§7.7): how each metric aggregates, which table the task's
 # parameters filter, and the alias each role gets.
@@ -72,7 +97,12 @@ class _Served:
         self.joins: dict[tuple[str, str], tuple[str, list[str]]] = {}
         self.columns: dict[str, set[str]] = {}
         self.measures: dict[str, str] = {}
+        self.column_types: dict[str, str] = {}
         for nid, a in self.assets.items():
+            if a["node"].get("kind") == "Column":
+                dtype = (a["node"].get("props") or {}).get("data_type")
+                if dtype:
+                    self.column_types[nid] = str(dtype).upper()
             for f in a.get("facts") or []:
                 self.facts.setdefault(f["fact_id"], f)
             for e in a.get("edges") or []:
@@ -92,13 +122,37 @@ class _Served:
         a = self.assets.get(metric_id)
         return (a["node"].get("props") or {}).get("rev") if a else None
 
+    def grain(self, metric_id: str) -> str | None:
+        a = self.assets.get(metric_id)
+        return (a["node"].get("props") or {}).get("grain") if a else None
+
+
+def _sql_literal(value: str) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _value_list(value: str) -> list[str] | None:
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(parsed, list) or not parsed or not all(isinstance(v, str) for v in parsed):
+        return None
+    return parsed
+
+
+def _month_day(value: str) -> tuple[int, int] | None:
+    parts = str(value).split("-")
+    if len(parts) != 2 or not all(p.isdigit() and len(p) == 2 for p in parts):
+        return None
+    m, d = int(parts[0]), int(parts[1])
+    return (m, d) if 1 <= m <= 12 and 1 <= d <= 31 else None
+
 
 def _describe(task: Any, assets: Mapping[str, dict] | Iterable[dict]) -> tuple[dict, dict, set[str], list[str]]:
     """Return (descriptor, render info, applied fact ids, all served fact ids)."""
     metric = _get(task, "metric")
-    if metric not in _METRICS:
-        raise PlanError(f"no base template for metric {metric!r}")
-    spec = _METRICS[metric]
+    spec = _METRICS.get(metric, {"shape": "single", "agg": "contract", "alias": "t"})
     domain = _get(task, "domain", "sales") or "sales"
     unit = _get(task, "output_unit", "stored") or "stored"
     metric_id = f"metric:{metric}"
@@ -158,6 +212,7 @@ def _describe(task: Any, assets: Mapping[str, dict] | Iterable[dict]) -> tuple[d
         if len(sources) != 1:
             raise PlanError(f"metric {metric} needs one source, got {len(sources)}")
         info.update(table=sources[0], tables=[sources[0]])
+        _single_rewrites(info, served, facts_about, metric_id, applied)
 
     # 4. soft_delete_column on a table the query reads.
     row_filters: list[tuple[str, str]] = []
@@ -173,9 +228,15 @@ def _describe(task: Any, assets: Mapping[str, dict] | Iterable[dict]) -> tuple[d
     conversion = "none"
     measure_col = served.measures.get(metric_id)
     info["measure"] = measure_col.rsplit(".", 1)[-1] if measure_col else None
-    if spec["agg"] == "measure_sum":
+    if spec["agg"] == "contract":
         if measure_col is None:
-            raise PlanError(f"metric {metric} has no served MEASURES edge")
+            grain = served.grain(metric_id)
+            info["count_distinct"] = grain if grain in served.columns.get(info["table"], set()) else None
+        elif info["measure"] not in served.columns.get(info["table"], set()):
+            raise PlanError(f"metric {metric}: its measure column is not on the source table")
+    if spec["agg"] == "measure_sum" and measure_col is None:
+        raise PlanError(f"metric {metric} has no served MEASURES edge")
+    if measure_col is not None and spec["agg"] in ("measure_sum", "contract"):
         if unit == "currency":
             for f in facts_about(measure_col, "unit"):
                 if f["value"] == "cents":
@@ -202,17 +263,41 @@ def _render(descriptor: dict, info: dict) -> str:
     measure = info["measure"]
 
     def agg(alias_measure: str) -> str:
-        if spec["agg"] == "measure_sum":
-            expr = f"COALESCE(SUM({alias_measure}.{measure}), 0)"
+        if spec["agg"] == "measure_sum" or (spec["agg"] == "contract" and measure):
+            term = f"{alias_measure}.{measure}"
+            if info.get("net_of"):
+                term = f"{term} - {alias_measure}.{info['net_of']}"
+            expr = f"COALESCE(SUM({term}), 0)"
             if descriptor["unit_conversion"] == "cents_to_currency":
                 expr = f"ROUND({expr} / 100.0, 2)"
             return expr
+        if spec["agg"] == "contract":
+            grain = info.get("count_distinct")
+            return f"COUNT(DISTINCT {alias_measure}.{grain})" if grain else "COUNT(*)"
         if spec["agg"] == "count":
             return "COUNT(*)"
         return "COUNT(DISTINCT c.customer_id)"
 
     def param_conds(alias: str) -> list[str]:
-        return [f"{alias}.{k} = :{k}" for k in sorted(params)]
+        if spec["shape"] != "single" or "param_filters" not in info:
+            return [f"{alias}.{k} = :{k}" for k in sorted(params)]
+        out = []
+        for k in sorted(info["param_filters"]):
+            aliases = info.get("aliases", {}).get(k, [])
+            if aliases:
+                out.append(f"{alias}.{k} IN (:{k}, {', '.join(_sql_literal(a) for a in aliases)})")
+            else:
+                out.append(f"{alias}.{k} = :{k}")
+        fiscal = info.get("fiscal")
+        if fiscal:
+            col, (m, d) = fiscal
+            origin = f"make_date(CAST(:fiscal_year AS INTEGER), {m}, {d})"
+            start = f"CAST({origin} + to_months(3 * (CAST(:quarter AS INTEGER) - 1)) AS DATE)"
+            end = f"CAST({origin} + to_months(3 * CAST(:quarter AS INTEGER)) AS DATE)"
+            out += [f"{alias}.{col} >= {start}", f"{alias}.{col} < {end}"]
+        for col, values in info.get("excluded", []):
+            out.append(f"{alias}.{col} NOT IN ({', '.join(_sql_literal(v) for v in values)})")
+        return out
 
     def row_conds(table: str, alias: str) -> list[str]:
         return [f"{alias}.{c} IS NULL" for t, c in filters if t == table]
@@ -236,6 +321,63 @@ def _render(descriptor: dict, info: dict) -> str:
         frm = f"{_name(other_t)} {oa} JOIN {_name(fact_t)} o ON o.{k} = {oa}.{k}"
     conds = param_conds(oa) + row_conds(fact_t, "o") + row_conds(other_t, oa)
     return f"SELECT {agg('o')} FROM {frm}" + (" WHERE " + " AND ".join(conds) if conds else "")
+
+
+def _single_rewrites(info: dict, served: _Served, facts_about, metric_id: str, applied: set[str]) -> None:
+    """Parameter filters, fiscal periods and the four phase-1c rewrites of a
+    single-table plan. Sets ``param_filters``, ``aliases``, ``fiscal``,
+    ``excluded`` and ``net_of`` in ``info``."""
+    table = info["table"]
+    tname = _name(table)
+    cols = served.columns.get(table, set())
+    params = info["params"]
+
+    def col_id(c: str) -> str:
+        return f"column:{tname}.{c}"
+
+    fiscal_keys = [k for k in FISCAL_PARAMS if k in params and k not in cols]
+    info["param_filters"] = [k for k in params if k not in fiscal_keys]
+    # value_alias: a filter on the column's current value also matches its aliases.
+    aliases: dict[str, list[str]] = {}
+    for k in info["param_filters"]:
+        for f in facts_about(col_id(k), "value_alias"):
+            alias = (f.get("qualifiers") or {}).get("alias")
+            if alias and f["value"] == str(params[k]) and alias != f["value"]:
+                aliases.setdefault(k, []).append(alias)
+                applied.add(f["fact_id"])
+    info["aliases"] = {k: sorted(set(v)) for k, v in aliases.items()}
+    # Fiscal quarter: on the table's one date column; origin 01-01 unless a fact moves it.
+    if fiscal_keys:
+        if set(fiscal_keys) != set(FISCAL_PARAMS):
+            raise PlanError("a fiscal period needs both fiscal_year and quarter")
+        dates = sorted(c for c in cols if served.column_types.get(col_id(c), "").startswith(_DATE_TYPES))
+        if len(dates) != 1:
+            raise PlanError("a fiscal period needs exactly one served date column on the source table")
+        origin = (1, 1)
+        for f in facts_about(col_id(dates[0]), "fiscal_year_start"):
+            md = _month_day(f["value"])
+            if md:
+                origin = md
+                applied.add(f["fact_id"])
+                break
+        info["fiscal"] = (dates[0], origin)
+    # excluded_values: rows whose column holds a listed value are left out.
+    excluded = []
+    for c in sorted(cols):
+        for f in facts_about(col_id(c), "excluded_values"):
+            q = (f.get("qualifiers") or {}).get("metric")
+            values = _value_list(f["value"])
+            if values and (q is None or q == metric_id):
+                excluded.append((c, sorted(set(values))))
+                applied.add(f["fact_id"])
+    info["excluded"] = excluded
+    # net_of: the metric's measure minus a column of its table.
+    info["net_of"] = None
+    for f in facts_about(metric_id, "net_of"):
+        if f["value"] in cols:
+            info["net_of"] = f["value"]
+            applied.add(f["fact_id"])
+            break
 
 
 def plan(task: Any, assets: Mapping[str, dict] | Iterable[dict]) -> Plan:

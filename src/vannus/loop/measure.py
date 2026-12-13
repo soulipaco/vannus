@@ -16,8 +16,9 @@ Phase 1c: an agent plan may name its arms, ``arms = [{name = "baseline",
 release = "genesis"}, {name = "claims", release = "<release id>"}, {name =
 "answers", release = "stable"}]``. The first arm is the baseline and must be
 called ``baseline``; ``release`` is ``genesis``, ``stable`` (read when the run
-starts) or a release id. Without ``arms`` a plan runs the two arms of phase
-1b exactly as before.
+starts) or a release id. A plan may name the baseline alone (a headroom
+check, PHASE-1C §4). Without ``arms`` a plan runs the two arms of phase 1b
+exactly as before.
 """
 
 from __future__ import annotations
@@ -85,8 +86,8 @@ def _check_arms(plan: dict) -> None:
     arms = plan["arms"]
     if plan["client"] != "agent":
         raise ValidationError("plan.arms applies to client = 'agent' only")
-    if not isinstance(arms, list) or len(arms) < 2:
-        raise ValidationError("plan.arms must list at least two arms")
+    if not isinstance(arms, list) or not arms:
+        raise ValidationError("plan.arms must list at least the baseline arm")
     names = []
     for i, a in enumerate(arms):
         if not isinstance(a, dict) or set(a) != {"name", "release"}:

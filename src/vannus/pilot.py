@@ -251,6 +251,8 @@ def server_commands(cfg: Config, opts: PilotOptions, answers_path: Path,
     if opts.config_path:
         base += ["--config", str(opts.config_path)]
     base += ["--data-dir", str(cfg.data_path)]
+    if cfg.estate_set != "estate1":  # pass the estate on, whether it came from the file or --estate-set
+        base += ["--estate-set", cfg.estate_set]
     context = base + ["serve", "--port", str(opts.context_port), "--note-preview", "none"]
     if release:
         context += ["--release", release]

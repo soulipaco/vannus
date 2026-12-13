@@ -1,0 +1,28 @@
+# Measured run, phase 1c (design/PHASE-1C.md section 5, harness task C3-run). DRAFT: the owner fixes
+# runs_per_task and min_gain (after the headroom check, before practice), and the claims arm's
+# release id (after the claims are published, before any answer is published).
+#
+# Fixed before the first run: `vannus measure` records this file's SHA-256 when the first real
+# run starts and refuses the file once it differs (PlanChanged). Do not edit it after that.
+#
+# Order of the run, on estate2 (--estate-set estate2, or estate_set in the config file):
+#   1. practice: 7 sessions on P1-P7 with `vannus pilot` (at most 5 tasks a call, so two calls,
+#      for example --tasks P1,P2,P3,P4 and --tasks P5,P6,P7); not counted below;
+#   2. the loop on the agents' claims: signals, proposals, gates, approvals, releases;
+#      the last of these releases is the claims arm's release: write its id below;
+#   3. gap answering: `vannus gap list`, `vannus gap answer` (only questions agents raised,
+#      in their words), then the loop again for the answers; stable is then the answers arm;
+#   4. this plan: every held-out task in three arms.
+#
+#   uv run vannus --config <your vannus.toml> --estate-set estate2 measure --plan bench/plan.1c.toml --model <model id> --dry-run
+#
+# Sessions = 10 tasks x 3 arms (baseline, claims, answers) x runs_per_task.
+tasks = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"]   # every held-out task of estate2
+runs_per_task = 3                               # DRAFT: owner sets this (3 as in run 1b)
+min_gain = 2                                    # DRAFT: owner sets this after the headroom check (2 as in run 1b)
+client = "agent"
+arms = [
+  {name = "baseline", release = "genesis"},     # observed metadata only
+  {name = "claims",   release = "<id of the release after the claims, before any answer>"},   # DRAFT: owner writes the id
+  {name = "answers",  release = "stable"},      # claims plus answered gaps, pinned when the run starts
+]

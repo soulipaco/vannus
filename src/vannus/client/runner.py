@@ -4,6 +4,11 @@
 each source table (and for tables a served ``superseded_by`` fact points to,
 up to three hops), passes the served assets to the pure planner, executes
 the SQL read-only on the estate and scores it with the pass rule of §7.5.
+
+Phase 1c: when a task parameter names no column of its tables (a fiscal
+period, ``fiscal_year`` and ``quarter``), the runner also fetches those
+tables' columns, so the planner can see which one is a date. Tasks whose
+parameters are all columns (every estate1 task) make the same calls as before.
 """
 
 from __future__ import annotations
@@ -69,6 +74,12 @@ def run_task(server: Any, token: str, task: TaskSpec | dict, channel: str = "sta
             _fetch(view, token, t, assets)
             assets.setdefault(t, {"status": "not_available"})
     assets = {k: v for k, v in assets.items() if v.get("status") == "ok"}
+    columns = sorted({e["other_id"] for a in assets.values() if (a.get("node") or {}).get("kind") == "Table"
+                      for e in a.get("edges") or [] if e.get("rel") == "CONTAINS" and e.get("direction") == "out"})
+    names = {c.rsplit(".", 1)[-1] for c in columns}
+    if any(k not in names for k in visible.params):
+        for c in columns:
+            _fetch(view, token, c, assets)
 
     try:
         p = planner.plan(visible, assets)

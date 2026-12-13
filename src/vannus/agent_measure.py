@@ -145,7 +145,7 @@ def resolve_arms(plan: dict, genesis: str, stable: str, known: set[str] | None =
             rid = stable
         else:
             if known is not None and spec not in known:
-                raise ValidationError(f"arm {a['name']}: unknown release {spec}")
+                raise ValidationError(f"arm {a['name']}: unknown release {spec} (not in the store)")
             rid = spec
         out.append((a["name"], spec, rid))
     return out
@@ -224,7 +224,8 @@ def format_measure_dry_run(run: MeasureRun) -> str:
             what = ("genesis release" if spec == "genesis" else
                     "stable, pinned at the start of the run to" if spec == "stable" else "release")
             out.append(f"{name + ':':<{width}} {what} {rid}")
-        out.append("Each arm after the first is reported against the baseline.")
+        out.append("Each arm after the first is reported against the baseline." if len(run.arms) > 1 else
+                   "Baseline only: the summary lists the tasks it passes (baseline_tasks_passed).")
     out += [
         "",
         "## Server blocks (both servers start before a block and stop after it, in this order)",
@@ -302,6 +303,12 @@ def dry_run(cfg: Config, plan_path: str | Path, opts: PilotOptions) -> str:
             known = _release_ids(store)
         finally:
             store.close()
+        try:
+            resolve_arms(plan, genesis, stable, known)
+        except ValidationError as exc:
+            # A dry run may precede the release it names (the claims arm of 1c); a real run refuses it.
+            notes.append(f"# note: {exc}; a real run refuses this plan until that release exists")
+            known = None
     run = plan_agent_measure(cfg, plan, digest, str(plan_path), opts, genesis, stable, heldout,
                              known_releases=known)
     return "\n".join(notes + [format_measure_dry_run(run)])
@@ -514,6 +521,11 @@ def _summary(run: MeasureRun, opts: PilotOptions, records: list[dict], report: M
                           "report": asdict(_score(records, run.plan, name)),
                           "tasks_moved_fail_to_pass": m, "min_gain_met": len(m) >= run.plan["min_gain"]}
         out["arms_against_baseline"] = arms
+        # The headroom check (PHASE-1C §4) reads this: tasks the baseline already passes (majority of runs).
+        out["baseline_tasks_passed"] = [
+            tid for tid in run.plan["tasks"]
+            if (lambda runs: bool(runs) and sum(runs) * 2 > len(runs))(
+                [bool(r["passed"]) for r in records if r["task_id"] == tid and r["arm"] == "baseline"])]
     return out
 
 

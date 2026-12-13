@@ -1,0 +1,17 @@
+# Headroom check, phase 1c (design/PHASE-1C.md section 4, harness task C2-headroom). DRAFT until the owner approves C2.
+#
+# Before any practice or loop, every held-out task of estate2 runs once in the baseline arm
+# (observed metadata only, the genesis release). If the agent already passes most of them,
+# the estate is revised before a full run is spent on it. min_gain is not used here (there is
+# no second arm); the summary's baseline_tasks_passed is the result to read.
+#
+# Runs on estate2: give the estate with --estate-set (or estate_set in the config file).
+#
+#   uv run vannus --config <your vannus.toml> --estate-set estate2 measure --plan bench/plan.headroom.toml --model <model id> --dry-run
+#
+# Sessions = 10 tasks x 1 arm x 1 run = 10.
+tasks = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"]   # every held-out task of estate2
+runs_per_task = 1                               # one session per task
+min_gain = 0                                    # not used: a baseline-only plan moves nothing
+client = "agent"
+arms = [{name = "baseline", release = "genesis"}]

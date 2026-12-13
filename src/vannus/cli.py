@@ -25,6 +25,8 @@ def _parser() -> argparse.ArgumentParser:
                                                           "(phase 1a) and the pieces for a real agent (phase 1b).")
     p.add_argument("--config", help="path to vannus.toml (default: $VANNUS_CONFIG, else ./vannus.toml)")
     p.add_argument("--data-dir", help="override data_dir from the configuration")
+    p.add_argument("--estate-set", choices=["estate1", "estate2"],
+                   help="override estate_set from the configuration (which synthetic estate)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init", help="create the store, the genesis release and the knowledge repository")
@@ -149,6 +151,8 @@ def run(argv: list[str] | None = None) -> int:
     overrides: dict[str, Any] = {}
     if args.data_dir:
         overrides["data_dir"] = args.data_dir
+    if args.estate_set:
+        overrides["estate_set"] = args.estate_set
     if args.cmd == "serve" and args.note_preview:
         overrides["note_preview"] = args.note_preview
     if args.cmd in ("pilot", "measure"):

@@ -314,8 +314,7 @@ def test_three_arm_plan_checks():
         THREE_ARMS.format(claims="rel-0001").replace('name = "baseline"', 'name = "zero"'),
         THREE_ARMS.format(claims="rel-0001").replace('name = "claims"', 'name = "answers"'),
         THREE_ARMS.format(claims="rel-0001").replace('client = "agent"', 'client = "deterministic"'),
-        'tasks = ["H1"]\nruns_per_task = 1\nmin_gain = 1\nclient = "agent"\narms = [{name = "baseline", '
-        'release = "genesis"}]\n',
+        'tasks = ["H1"]\nruns_per_task = 1\nmin_gain = 1\nclient = "agent"\narms = []\n',
     ]
     for text in bad:
         with pytest.raises(ValidationError):
@@ -342,8 +341,12 @@ def test_three_arm_dry_run_and_the_1b_plan_unchanged(tmp_path, capsys):
     assert f"claims:   release {claims}" in text and "reported against the baseline" in text
     unknown = tmp_path / "plan_bad.toml"
     unknown.write_text(THREE_ARMS.format(claims="rel-9999"), encoding="utf-8")
+    # a dry run may come before the release it names (the claims arm); it says so, and a real run refuses
+    assert "unknown release rel-9999" in dry_run(env.cfg, unknown, opts())
+    from vannus.agent_measure import _prepare
+
     with pytest.raises(ValidationError, match="unknown release"):
-        dry_run(env.cfg, unknown, opts())
+        _prepare(env.cfg, unknown, None)
     # the 1b plan: two arms, the same lines as before phase 1c
     repo = Path(__file__).resolve().parents[2]
     assert run(["--data-dir", str(tmp_path / "x"), "measure", "--plan", str(repo / "bench" / "plan.full.toml"),
@@ -490,3 +493,20 @@ def test_old_store_is_migrated_and_stays_readable(tmp_path):
         assert gap_queue(store) == []
     finally:
         store.close()
+
+
+def test_baseline_only_plan_with_stub(tmp_path):
+    """A headroom plan (PHASE-1C section 4): the baseline arm alone, and the
+    tasks it already passes."""
+    from vannus.agent_measure import run_agent_measure
+    from test_agent_measure import MeasureStub, opts
+
+    env = make_env(tmp_path, note_preview="none", usage_source="client_output")
+    env.store.close()
+    plan = tmp_path / "headroom.toml"
+    plan.write_text('tasks = ["H1", "H4"]\nruns_per_task = 1\nmin_gain = 0\nclient = "agent"\n'
+                    'arms = [{name = "baseline", release = "genesis"}]\n', encoding="utf-8")
+    stub = MeasureStub()
+    summary = run_agent_measure(env.cfg, plan, opts(), launcher=stub)
+    assert len(stub.calls) == 2 and summary["releases"] == {"baseline": "rel-0000"}
+    assert summary["arms_against_baseline"] == {} and summary["baseline_tasks_passed"] == []
