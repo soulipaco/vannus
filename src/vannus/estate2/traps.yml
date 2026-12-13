@@ -1,0 +1,49 @@
+traps:
+  - id: T1
+    about: ["column:{estate}.sales.deposits.amount"]
+    predicate: unit
+    value: cents
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P1, H1, H7]
+  - id: T2
+    about: ["table:{estate}.sales.dispatch_plan"]
+    predicate: superseded_by
+    value: "table:{estate}.sales.dispatch_schedule"
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P2, H2]
+  - id: T3
+    about: ["column:{estate}.sales.enrolments.booked_on"]
+    predicate: fiscal_year_start
+    value: "08-01"
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P3, H3, H8]
+  - id: T4
+    about: ["column:{estate}.sales.shipments.desk_code"]
+    predicate: excluded_values
+    value: '["D24","D61"]'
+    qualifiers: {metric: "metric:customer_parcels"}
+    domain: sales
+    check_sql: null
+    tasks: [P4, H4, H9]
+  - id: T5
+    about: ["column:{estate}.sales.shipments.region"]
+    predicate: value_alias
+    value: R8
+    qualifiers: {alias: R3}
+    domain: sales
+    check_sql: null
+    tasks: [P5, H5, H10]
+  - id: T6
+    about: ["metric:reportable_settlement"]
+    predicate: net_of
+    value: reserve
+    qualifiers: {}
+    domain: sales
+    check_sql: null
+    tasks: [P6, P7, H6]

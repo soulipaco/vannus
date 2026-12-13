@@ -1,0 +1,10 @@
+metrics:
+  - {name: deposit_total, rev: initial, grain: deposit, measure: sales.deposits.amount}
+  - {name: planned_loads, rev: initial, grain: batch, measure: sales.dispatch_plan.loads}
+  - {name: enrolled_seats, rev: initial, grain: enrolment, measure: sales.enrolments.seats}
+  - {name: customer_parcels, rev: initial, grain: shipment, measure: sales.shipments.parcels}
+  - {name: regional_parcels, rev: initial, grain: shipment, measure: sales.shipments.parcels}
+  - {name: reportable_settlement, rev: initial, grain: settlement, measure: sales.settlements.amount}
+  - {name: stock_quantity, rev: initial, grain: sku, measure: inventory.stock.qty}
+  - {name: sku_count, rev: initial, grain: sku}
+joins: []

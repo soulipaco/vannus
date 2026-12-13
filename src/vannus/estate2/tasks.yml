@@ -1,0 +1,59 @@
+# Scale-one results from the SQL in PLANNER.md. Keep expected and depends_on private.
+tasks:
+  - {task_id: P1, split: practice, metric: deposit_total, params: {channel: web}, output_unit: currency,
+     question: "What is the total value of deposits through the web channel in currency units?",
+     sources: ["table:estate.sales.deposits"], expected: 11.65, depends_on: [T1]}
+  - {task_id: P2, split: practice, metric: planned_loads, params: {route: A},
+     question: "The dispatch brief points to sales.dispatch_plan. What official total of planned loads should we report for route A?",
+     sources: ["table:estate.sales.dispatch_plan"], expected: 35, depends_on: [T2]}
+  - {task_id: P3, split: practice, metric: enrolled_seats, params: {fiscal_year: 2025, quarter: 1},
+     question: "How many seats were booked in enrolments during Q1 of the fiscal year that starts in 2025?",
+     sources: ["table:estate.sales.enrolments"], expected: 52, depends_on: [T3]}
+  - {task_id: P4, split: practice, metric: customer_parcels, params: {channel: kiosk},
+     question: "For the customer parcel report, how many parcels did customer desks ship through the kiosk channel?",
+     sources: ["table:estate.sales.shipments"], expected: 30, depends_on: [T4]}
+  - {task_id: P5, split: practice, metric: regional_parcels, params: {channel: phone, region: R8},
+     question: "For the regional parcel report, how many parcels did all desks ship to region R8 through the phone channel?",
+     sources: ["table:estate.sales.shipments"], expected: 34, depends_on: [T5]}
+  - {task_id: P6, split: practice, metric: reportable_settlement, params: {channel: phone},
+     question: "What is the reportable settlement total for the phone channel, in stored units?",
+     sources: ["table:estate.sales.settlements"], expected: 1125, depends_on: [T6]}
+  - {task_id: P7, split: practice, metric: reportable_settlement, params: {channel: web},
+     question: "What is the reportable settlement total for the web channel, in stored units?",
+     sources: ["table:estate.sales.settlements"], expected: 1171, depends_on: [T6]}
+  - {task_id: H1, split: heldout, metric: deposit_total, params: {channel: phone}, output_unit: currency,
+     question: "What currency amount did we take in deposits over the phone?",
+     sources: ["table:estate.sales.deposits"], expected: 12.05, depends_on: [T1]}
+  - {task_id: H2, split: heldout, metric: planned_loads, params: {route: B},
+     question: "I have sales.dispatch_plan in the dispatch brief for route B. How many planned loads belong in the official report?",
+     sources: ["table:estate.sales.dispatch_plan"], expected: 32, depends_on: [T2]}
+  - {task_id: H3, split: heldout, metric: enrolled_seats, params: {fiscal_year: 2025, quarter: 2},
+     question: "For the fiscal year beginning in 2025, what was the second quarter's total number of seats booked in enrolments?",
+     sources: ["table:estate.sales.enrolments"], expected: 60, depends_on: [T3]}
+  - {task_id: H4, split: heldout, metric: customer_parcels, params: {channel: web},
+     question: "What parcel count should the customer desks report for web shipments?",
+     sources: ["table:estate.sales.shipments"], expected: 39, depends_on: [T4]}
+  - {task_id: H5, split: heldout, metric: regional_parcels, params: {channel: kiosk, region: R8},
+     question: "Across all desks, what is the kiosk channel's regional parcel total for R8?",
+     sources: ["table:estate.sales.shipments"], expected: 25, depends_on: [T5]}
+  - {task_id: H6, split: heldout, metric: reportable_settlement, params: {channel: kiosk},
+     question: "For kiosk transactions, how much settlement should we report under reportable_settlement, in stored units?",
+     sources: ["table:estate.sales.settlements"], expected: 1173, depends_on: [T6]}
+  - {task_id: H7, split: heldout, metric: deposit_total, params: {channel: kiosk}, output_unit: currency,
+     question: "How much did kiosk deposits add up to, expressed in currency units?",
+     sources: ["table:estate.sales.deposits"], expected: 5.95, depends_on: [T1]}
+  - {task_id: H8, split: heldout, metric: enrolled_seats, params: {fiscal_year: 2025, quarter: 3},
+     question: "How many seats were booked in enrolments during Q3 of the fiscal year that starts in 2025?",
+     sources: ["table:estate.sales.enrolments"], expected: 46, depends_on: [T3]}
+  - {task_id: H9, split: heldout, metric: customer_parcels, params: {channel: phone},
+     question: "For the customer parcel report, how many parcels did customer desks ship through the phone channel?",
+     sources: ["table:estate.sales.shipments"], expected: 33, depends_on: [T4]}
+  - {task_id: H10, split: heldout, metric: regional_parcels, params: {channel: web, region: R8},
+     question: "For the regional parcel report, how many parcels did all desks ship to region R8 through the web channel?",
+     sources: ["table:estate.sales.shipments"], expected: 27, depends_on: [T5]}
+  - {task_id: C1, split: control, metric: stock_quantity, params: {bin_code: A},
+     question: "How many units of stock are in bin A?",
+     sources: ["table:estate.inventory.stock"], expected: 61, depends_on: []}
+  - {task_id: C2, split: control, metric: sku_count, params: {bin_code: B},
+     question: "How many distinct stock codes are in bin B?",
+     sources: ["table:estate.inventory.stock"], expected: 2, depends_on: []}
