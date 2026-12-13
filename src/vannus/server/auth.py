@@ -28,12 +28,12 @@ EVAL_TEAM = "evaluation"  # the team of the evaluation principal (gate and measu
 class LocalAuth:
     def __init__(self, cfg: Config):
         self.cfg = cfg
-        raw = yaml.safe_load(read_package_text("vannus.estate", "principals.yml")) or {}
+        raw = yaml.safe_load(read_package_text(cfg.estate_package, "principals.yml")) or {}
         self._principals = {
             token: Principal(entry["principal"], list(entry.get("roles") or []), entry.get("team"))
             for token, entry in raw.items()
         }
-        grants = yaml.safe_load(read_package_text("vannus.estate", "grants.yml")) or {}
+        grants = yaml.safe_load(read_package_text(cfg.estate_package, "grants.yml")) or {}
         self._grants = {role: list(schemas or []) for role, schemas in grants.items()}
 
     def resolve(self, token: str | None) -> Principal | None:

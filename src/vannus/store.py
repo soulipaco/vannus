@@ -131,7 +131,33 @@ def open_store(cfg: Config, estate_read_only: bool = False) -> Store:
     con.execute(f"ATTACH '{_sql_path(cfg.estate_db_path)}' AS {cfg.estate_catalog}{mode}")
     store = Store(cfg, con)
     _OPEN[str(cfg.data_path)] = store
+    migrate_store(store)
     return store
+
+
+def migrate_store(store: Store) -> bool:
+    """Bring a store made before phase 1c up to the current tables, so it
+    stays readable: ``loop.release`` gains ``order_key`` and ``loop.gap_answer``
+    is created. Idempotent; does nothing on a store without a ``loop`` schema
+    (``init_store`` creates that). Returns whether anything changed."""
+    if not store.scalar(
+        "SELECT COUNT(*) FROM information_schema.schemata WHERE catalog_name = ? AND schema_name = 'loop'",
+        [store.cfg.catalog],
+    ):
+        return False
+    changed = False
+    if _table_exists(store, "loop", "release") and not store.scalar(
+        "SELECT COUNT(*) FROM information_schema.columns WHERE table_catalog = ? AND table_schema = 'loop' "
+        "AND table_name = 'release' AND column_name = 'order_key'", [store.cfg.catalog],
+    ):
+        store.execute("ALTER TABLE {catalog}.loop.release ADD COLUMN order_key STRING")
+        changed = True
+    if not _table_exists(store, "loop", "gap_answer"):
+        for stmt in split_statements(read_package_text("vannus.sql", "loop.sql")):
+            if stmt.startswith("CREATE TABLE {catalog}.loop.gap_answer"):
+                store.execute(stmt)
+                changed = True
+    return changed
 
 
 def _sql_path(p: Path) -> str:
@@ -206,7 +232,8 @@ def init_store(store: Store, cfg: Config, now: datetime | None = None) -> None:
 
     if not store.scalar("SELECT COUNT(*) FROM {catalog}.loop.release"):
         store.execute(
-            "INSERT INTO {catalog}.loop.release VALUES (?, NULL, 'genesis', NULL, NULL, ?, ?)",
+            "INSERT INTO {catalog}.loop.release (release_id, parent_id, kind, proposal_id, digest, git_commit, "
+            "created_at) VALUES (?, NULL, 'genesis', NULL, NULL, ?, ?)",
             [GENESIS_RELEASE_ID, commit, ts],
         )
     if not store.scalar("SELECT COUNT(*) FROM {catalog}.loop.channel WHERE name = 'stable'"):
@@ -215,4 +242,5 @@ def init_store(store: Store, cfg: Config, now: datetime | None = None) -> None:
         )
 
 
-__all__ = ["Store", "open_store", "init_store", "render_sql", "GENESIS_RELEASE_ID", "estate_executor"]
+__all__ = ["Store", "open_store", "init_store", "migrate_store", "render_sql", "GENESIS_RELEASE_ID",
+           "estate_executor"]

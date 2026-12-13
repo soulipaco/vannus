@@ -41,8 +41,10 @@ class EstateInfo:
     traps: list[str] = field(default_factory=list)   # trap ids, e.g. "T1"
 
 
-def load_traps() -> list[dict]:
-    return yaml.safe_load(read_package_text("vannus.estate", "traps.yml"))["traps"]
+def load_traps(cfg: Config | None = None) -> list[dict]:
+    """Ground truth of the selected estate (``estate_set``; estate1 without a config)."""
+    package = cfg.estate_package if cfg is not None else "vannus.estate"
+    return yaml.safe_load(read_package_text(package, "traps.yml"))["traps"]
 
 
 def _lit(v: object) -> str:
@@ -75,17 +77,31 @@ def _scaled_sql(scale: int, seed: int) -> str:
     return "\n".join(out) + "\n"
 
 
-def estate_sql_text(scale: int = 1, seed: int = 0) -> str:
+def estate_sql_text(scale: int = 1, seed: int = 0, package: str = "vannus.estate") -> str:
     if not isinstance(scale, int) or isinstance(scale, bool) or scale < 1:
         raise ValidationError(f"scale must be an integer >= 1, got {scale!r}")
-    return read_package_text("vannus.estate", "estate.sql") + _scaled_sql(scale, seed)
+    if package != "vannus.estate" and scale != 1:
+        raise ValidationError("scale > 1 exists for estate1 only")
+    return read_package_text(package, "estate.sql") + _scaled_sql(scale, seed)
+
+
+_CREATE_SCHEMA = re.compile(r"CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?\{estate\}\.([A-Za-z_][A-Za-z0-9_]*)", re.I)
+
+
+def _schemas(cfg: Config, text: str) -> tuple[str, ...]:
+    """The schemas a rebuild drops: phase 1's three for estate1, else those
+    the selected estate's SQL creates."""
+    if cfg.estate_package == "vannus.estate":
+        return SCHEMAS
+    return tuple(dict.fromkeys(_CREATE_SCHEMA.findall(text)))
 
 
 def build_estate(cfg: Config, scale: int = 1, seed: int = 0, now: datetime | None = None) -> EstateInfo:
-    """(Re)create the estate database and commit its SQL to ``estate_repo``."""
-    text = estate_sql_text(scale, seed)
+    """(Re)create the estate database and commit its SQL to ``estate_repo``.
+    The estate comes from the package ``estate_set`` selects."""
+    text = estate_sql_text(scale, seed, cfg.estate_package)
     with estate_executor(cfg) as run:
-        for schema in SCHEMAS:
+        for schema in _schemas(cfg, text):
             run(f"DROP SCHEMA IF EXISTS {{estate}}.{schema} CASCADE")
         for stmt in split_statements(text):
             run(stmt)
@@ -101,7 +117,7 @@ def build_estate(cfg: Config, scale: int = 1, seed: int = 0, now: datetime | Non
         path.write_text(text, encoding="utf-8", newline="\n")
         _git.commit_all(repo, f"estate build scale={scale} seed={seed}", when=utc_now(now))
     tables = [f"{r['table_schema']}.{r['table_name']}" for r in rows]
-    return EstateInfo(tables=tables, traps=[t["id"] for t in load_traps()])
+    return EstateInfo(tables=tables, traps=[t["id"] for t in load_traps(cfg)])
 
 
 def rename_column(cfg: Config, table: str, old: str, new: str) -> None:

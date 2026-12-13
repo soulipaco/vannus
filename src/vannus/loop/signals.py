@@ -5,6 +5,11 @@ check ``pass`` under one issued work ref), a note claim with a passing
 check, a note claim supported by ``support_min_work_refs`` distinct issued
 work refs, and gaps. Gap signals are never eligible in phase 1.
 
+Phase 1c adds ``answer`` signals: a gap answered by a person with a fact
+(``vannus gap answer``, ``vannus.loop.gaps``). An answer is eligible by
+authority, with no check and no second work ref. Its ``work_refs`` name the
+gaps it answers (``gap:<gap id>``) and its evidence the stored answers.
+
 A correction's fact comes from the one field in which the failing and the
 passing plan descriptors differ; if more than one differs, the signal stays
 ``open`` for manual review.
@@ -37,7 +42,7 @@ FIELD_TO_PREDICATE = {
 @dataclass
 class Signal:
     signal_id: str
-    kind: str                       # correction | note_claim | gap
+    kind: str                       # correction | note_claim | gap | answer
     subject_id: str
     predicate: str | None
     value: str | None
@@ -205,25 +210,67 @@ def _note_signals(store, cfg: Config) -> list[Signal]:
     return list(groups.values())
 
 
-def _gap_signals(store) -> list[Signal]:
-    groups: dict[str, Signal] = {}
+def gap_occurrences(store) -> list[dict]:
+    """Every gap raised outside the evaluation team, oldest source first:
+    ``report_gap`` calls, searches that logged a gap, and the gaps of notes.
+    Each has its ``gap_id`` (the gap signal's id), ``subject``, ``missing``,
+    ``work_ref`` (or ``None``), ``seen_at`` and ``source``."""
+    out: list[dict] = []
 
-    def add(subject: str, missing: str | None) -> None:
-        sid = signal_id_for("gap", [subject], None, missing, {}, None)
-        if sid not in groups:
-            groups[sid] = Signal(sid, "gap", subject, None, missing, None, [], None, "open", [subject])
+    def add(subject: str, missing: str | None, work_ref: str | None, seen_at, source: str) -> None:
+        out.append({"gap_id": signal_id_for("gap", [subject], None, missing, {}, None), "subject": subject,
+                    "missing": missing, "work_ref": work_ref, "seen_at": seen_at, "source": source})
 
     for r in store.query(
-        "SELECT tool, query FROM {catalog}.harvest.context_call WHERE outcome = 'gap' "
+        "SELECT tool, query, called_at FROM {catalog}.harvest.context_call WHERE outcome = 'gap' "
         "AND (team IS NULL OR team <> ?) ORDER BY called_at, call_id", [EVAL_TEAM]
     ):
         if r["tool"] == "report_gap":
             rec = loads(r["query"], {}) or {}
-            add(rec.get("subject") or "unknown", rec.get("missing"))
+            add(rec.get("subject") or "unknown", rec.get("missing"), rec.get("work_ref"), r["called_at"],
+                "report_gap")
         elif r["query"]:
-            add(f"query:{r['query']}", None)
+            add(f"query:{r['query']}", None, None, r["called_at"], "search")
     for g in note_gaps(store):
-        add(g["subject"], g.get("missing"))
+        add(g["subject"], g.get("missing"), g.get("work_ref"), g["received_at"], "note")
+    return out
+
+
+def _gap_signals(store) -> list[Signal]:
+    groups: dict[str, Signal] = {}
+    for o in gap_occurrences(store):
+        if o["gap_id"] not in groups:
+            groups[o["gap_id"]] = Signal(o["gap_id"], "gap", o["subject"], None, o["missing"], None, [], None,
+                                         "open", [o["subject"]])
+    return list(groups.values())
+
+
+def answer_signal_id(claim: dict) -> str:
+    return signal_id_for("answer", claim["about"], claim["predicate"], claim["value"],
+                         claim.get("qualifiers") or {}, claim["domain"])
+
+
+def _answer_signals(store) -> list[Signal]:
+    groups: dict[str, Signal] = {}
+    for r in store.query(
+        "SELECT answer_id, gap_ids_json, claim_json FROM {catalog}.loop.gap_answer WHERE outcome = 'fact' "
+        "ORDER BY answered_at, answer_id"
+    ):
+        c = loads(r["claim_json"], {}) or {}
+        about = sorted(c["about"])
+        q = dict(c.get("qualifiers") or {})
+        sid = answer_signal_id(c)
+        s = groups.get(sid)
+        if s is None:
+            s = Signal(sid, "answer", about[0], c["predicate"], c["value"], c["domain"], [], None, "eligible",
+                       about, q, None, [])
+            groups[sid] = s
+        for g in loads(r["gap_ids_json"], []) or []:
+            if f"gap:{g}" not in s.work_refs:
+                s.work_refs.append(f"gap:{g}")
+        s.evidence.append({"source_system": "answer", "source_ref": r["answer_id"]})
+    for s in groups.values():
+        s.work_refs.sort()
     return list(groups.values())
 
 
@@ -252,7 +299,7 @@ def _persist(store, signals: list[Signal], ts: datetime) -> list[Signal]:
 
 def derive_signals(store, cfg: Config) -> list[Signal]:
     """Every signal the harvest supports, with its computed state (not stored)."""
-    return _corrections(store, cfg) + _note_signals(store, cfg) + _gap_signals(store)
+    return _answer_signals(store) + _corrections(store, cfg) + _note_signals(store, cfg) + _gap_signals(store)
 
 
 def collect_signals(store, cfg: Config, now: datetime | None = None) -> list[Signal]:
@@ -268,10 +315,10 @@ def collect_signals(store, cfg: Config, now: datetime | None = None) -> list[Sig
         seen[s.signal_id] = s
     with store.transaction():
         stored = _persist(store, list(seen.values()), ts)
-    rank = {"correction": 0, "note_claim": 1, "gap": 2}
+    rank = {"answer": -1, "correction": 0, "note_claim": 1, "gap": 2}
     result = [s for s in stored if s.state in ("open", "eligible")]
     result.sort(key=lambda s: (rank[s.kind], s.subject_id, s.predicate or "", s.value or "", s.signal_id))
     return result
 
 
-__all__ = ["Signal", "collect_signals", "derive_signals", "signal_id_for"]
+__all__ = ["Signal", "collect_signals", "derive_signals", "signal_id_for", "gap_occurrences", "answer_signal_id"]

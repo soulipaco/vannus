@@ -20,8 +20,9 @@ from vannus.config import Config
 from vannus.errors import ValidationError
 from vannus.harvest.redact import redact, redact_obj
 from vannus.loop import facts as F
-from vannus.ontology.graph import PHASE1_KINDS, PREDICATES, kind_of, parse_edge_id, subject_state, table_parts
-from vannus.ontology.shapes import shape_error
+from vannus.ontology.graph import (PHASE1_KINDS, PREDICATES, column_type, kind_of, measure_columns, parse_edge_id,
+                                   subject_state, table_of, table_parts)
+from vannus.ontology.shapes import QUALIFIER_KEYS, normalise_claim, shape_error
 from vannus.server.auth import LocalAuth, Principal, pseudonym
 from vannus.store import Store
 
@@ -89,7 +90,8 @@ TOOL_SCHEMAS: dict[str, dict] = {
                             "about": {"type": "array", "items": {"type": "string"}, "minItems": 1},
                             "predicate": {"type": "string", "enum": list(PREDICATES)},
                             "value": {"type": "string"},
-                            "qualifiers": {"type": "object", "properties": {"metric": {"type": "string"}},
+                            "qualifiers": {"type": "object", "properties": {"metric": {"type": "string"},
+                                                                            "alias": {"type": "string"}},
                                            "additionalProperties": False},
                             "domain": {"type": "string"},
                             "statement": {"type": "string", "minLength": 1, "maxLength": 300},
@@ -203,7 +205,10 @@ class ContextServer:
             if not self.store.scalar("SELECT COUNT(*) FROM {catalog}.loop.release WHERE release_id = ?", [rid]):
                 raise ValidationError(f"unknown release: {rid}")
             return _Snapshot(rid, F.served_facts(self.store, rid))
-        pid = channel[len("candidate:"):]
+        # ``candidate:<proposal_id>`` serves the latest rev on its own base;
+        # ``candidate:<proposal_id>@<release_id>`` the same bundle on another
+        # base (the gate's ``subsumed`` replay on the original base, phase 1c).
+        pid, _, other_base = channel[len("candidate:"):].partition("@")
         rows = self.store.query(
             "SELECT bundle_json, base_release_id FROM {catalog}.loop.proposal WHERE proposal_id = ? "
             "ORDER BY rev DESC LIMIT 1",
@@ -213,6 +218,10 @@ class ContextServer:
             raise ValidationError(f"unknown proposal: {pid}")
         bundle = json.loads(rows[0]["bundle_json"])
         base = rows[0]["base_release_id"]
+        if other_base:
+            if not self.store.scalar("SELECT COUNT(*) FROM {catalog}.loop.release WHERE release_id = ?", [other_base]):
+                raise ValidationError(f"unknown release: {other_base}")
+            base = other_base
         return _Snapshot(channel, F.served_facts(self.store, base, candidate_facts=bundle["facts"]))
 
     def _log(self, principal: Principal | None, tool: str, query: str | None, returned: list[str] | None,
@@ -510,6 +519,7 @@ class ContextServer:
         out_gaps = [dict(g) for g in redacted["gaps"]]
         new_gaps = len(out_gaps)
         for i, c in enumerate(redacted["claims"]):
+            c = normalise_claim(c)  # the stored form of a value (excluded_values only)
             reason, hint = self._claim_reason(c, visible)
             if reason is not None:
                 rejected.append({"index": i, "reason": reason, **({"hint": hint} if hint else {})})
@@ -570,8 +580,8 @@ class ContextServer:
             raise ValidationError(f"claim {i}: domain must be a non-empty string")
         q = c.get("qualifiers")
         if q is not None:
-            if not isinstance(q, dict) or set(q) - {"metric"} or not all(isinstance(v, str) for v in q.values()):
-                raise ValidationError(f"claim {i}: qualifiers may only hold 'metric' (a metric id)")
+            if not isinstance(q, dict) or set(q) - set(QUALIFIER_KEYS) or not all(isinstance(v, str) for v in q.values()):
+                raise ValidationError(f"claim {i}: qualifiers may only hold 'metric' (a metric id) or 'alias'")
         hk = c.get("how_known")
         if hk is not None and hk not in HOW_KNOWN:
             raise ValidationError(f"claim {i}: how_known must be one of {list(HOW_KNOWN)}")
@@ -596,7 +606,19 @@ class ContextServer:
                 return "unknown_subject", None
         # The shape the gate checks too (§7.11 item 10, decision #26). Not
         # stored, not a gap: the agent can send it again corrected.
-        hint = shape_error(c, lambda t: visible(t) and subject_state(self.store, t) == "live")
+        live = lambda t: visible(t) and subject_state(self.store, t) == "live"  # noqa: E731
+
+        def measure(metric_id: str) -> list[str] | None:
+            # Denied equals absent here too: a measure table the caller cannot see has no columns for it.
+            cols = measure_columns(self.store, metric_id)
+            rows = self.store.query(
+                "SELECT dst_id FROM {catalog}.ontology.edge WHERE src_id = ? AND rel = 'MEASURES' "
+                "AND valid_to IS NULL AND status = 'live'", [metric_id])
+            if cols is None or not rows or not live(table_of(rows[0]["dst_id"]) or ""):
+                return None
+            return cols
+
+        hint = shape_error(c, live, lambda cid: column_type(self.store, cid), measure)
         if hint is not None:
             return "invalid_shape", hint
         return None, None

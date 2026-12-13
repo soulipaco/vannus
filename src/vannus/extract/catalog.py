@@ -40,7 +40,7 @@ def extract_catalog(store: Store, cfg: Config) -> tuple[list[Observed], list[Obs
             edges.append(ObservedEdge(edge_id(tid, "CONTAINS", cid), tid, "CONTAINS", cid, None,
                                       "estate_catalog", ref, "extract.catalog"))
 
-    contracts = yaml.safe_load(read_package_text("vannus.estate", "metrics.yml"))
+    contracts = yaml.safe_load(read_package_text(cfg.estate_package, "metrics.yml"))
     for m in contracts.get("metrics", []):
         mid = f"metric:{m['name']}"
         props = {"rev": m.get("rev"), "grain": m.get("grain")}

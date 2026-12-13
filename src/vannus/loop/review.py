@@ -93,6 +93,10 @@ def reject(store, proposal_id: str, reviewer_role: str, reason: str, now: dateti
         F.set_fact_status(store, bundle_fact_ids(p["bundle"]), "rejected", only_from=("candidate",))
         for sid in signal_ids:
             store.execute("UPDATE {catalog}.loop.signal SET state = 'closed' WHERE signal_id = ?", [sid])
+        # A rejected answer must not silence the question (phase 1c).
+        from vannus.loop.gaps import reopen_answered_gaps
+
+        reopen_answered_gaps(store, signal_ids)
 
 
 def _new_rev(store, p: dict, bundle: dict, now: datetime | None) -> int:

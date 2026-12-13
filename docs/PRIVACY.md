@@ -81,7 +81,8 @@ Retention: `vannus.harvest.usage.apply_retention` deletes usage rows older than 
 | signal.* | Typed signal, subject id, support as a list of work refs, state | work refs link to restricted | `test_loop.py::test_signal_thresholds` |
 | proposal.* | Bundle (facts, evidence pointers), digest, gate result | no | `test_loop.py::test_bundle_schema` |
 | decision.* | Approve or reject, the **role** of the reviewer (not a name), reason, time | role only | `test_loop.py::test_digest_binding_and_void_on_revise` |
-| release.*, release_item.*, channel.* | Releases, their facts, the stable channel | no | `test_loop.py::test_rollback_stop_lift` |
+| release.*, release_item.*, channel.* | Releases, their facts, the stable channel; a publish records its proposal's publish-order key (`order_key`, phase 1c) | no | `test_loop.py::test_rollback_stop_lift`; `test_phase1c.py::test_publish_order_on_overlapping_proposals` |
+| gap_answer.* | A person's answer to gaps (phase 1c): gap ids, outcome (`fact`, `not_an_issue`, `unknown`), the redacted claim or reason, the answer signal, time, and the **role** of the answerer (never a name) | role only; strings redacted, a role that looks like a person or contact is refused | `test_phase1c.py::test_answer_records_role_only_and_redacts` |
 | stop.* | Stopped facts, reason, times | no | same |
 | eval_case.* | Gate and measurement runs: task, arm, SQL, value, pass | no | `test_loop.py::test_draft_invisible_gate_and_publish` |
 | heldout_use.*, measure_plan.*, effect.* | Held-out discipline and measured effect | no | `test_measure_bench_demo.py::test_measure_plan_discipline` |

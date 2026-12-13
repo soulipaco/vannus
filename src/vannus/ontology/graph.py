@@ -22,7 +22,9 @@ KIND_PREFIX = {
     "Fact": "fact:",
 }
 PHASE1_KINDS = tuple(KIND_PREFIX)
-PREDICATES = ("unit", "superseded_by", "unique_key", "join_role", "soft_delete_column")
+PREDICATES = ("unit", "superseded_by", "unique_key", "join_role", "soft_delete_column",
+              # phase 1c (decision #30)
+              "fiscal_year_start", "excluded_values", "value_alias", "net_of")
 
 
 def table_id(cfg: Config, schema_table: str) -> str:
@@ -119,3 +121,25 @@ def live_columns(store: Any, tid: str) -> list[str]:
 
 def node_props(row: dict | None) -> dict:
     return loads(row["props_json"], {}) if row and row.get("props_json") else {}
+
+
+def column_type(store: Any, cid: str) -> str | None:
+    """The observed data type of a live column id, or ``None``."""
+    row = current_node(store, cid)
+    if row is None or row["truth_class"] != "observed" or row["valid_to"] is not None:
+        return None
+    return node_props(row).get("data_type")
+
+
+def measure_columns(store: Any, metric_id: str) -> list[str] | None:
+    """Column names of the table holding the metric's measure (its live
+    ``MEASURES`` edge), or ``None`` when the metric has no measure."""
+    rows = store.query(
+        "SELECT dst_id FROM {catalog}.ontology.edge WHERE src_id = ? AND rel = 'MEASURES' "
+        "AND valid_to IS NULL AND status = 'live' ORDER BY dst_id",
+        [metric_id],
+    )
+    if len(rows) != 1:
+        return None
+    table = table_of(rows[0]["dst_id"])
+    return live_columns(store, table) if table else None

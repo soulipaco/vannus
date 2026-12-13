@@ -203,7 +203,7 @@ class BenchServer:
         self._clock = clock
         self._dbs: dict[frozenset[str], BenchDB] = {}
         self._lock = threading.Lock()
-        self._task_ids = {t.task_id for t in load_tasks()}
+        self._task_ids = {t.task_id for t in load_tasks(cfg=cfg)}
 
     def _db(self, principal: Principal) -> BenchDB:
         key = frozenset(self.auth.schemas(principal))

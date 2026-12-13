@@ -69,4 +69,14 @@ __all__ = [
     "HeldOutConsumed",
     "PlanMissing",
     "PlanChanged",
+    "OutOfOrder",
 ]
+
+
+class OutOfOrder(VannusError):
+    """``release publish`` refused: an overlapping proposal that comes first in
+    the publish order (answers, verified corrections, checked claims, claims
+    with work references) is gated or approved and must be published or
+    decided first (phase 1c)."""
+
+    exit_code = 3

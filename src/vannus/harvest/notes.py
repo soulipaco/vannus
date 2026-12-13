@@ -30,11 +30,11 @@ def note_claims(store) -> list[dict]:
 def note_gaps(store) -> list[dict]:
     out = []
     for n in store.query(
-        "SELECT note_id, received_at, gaps_json FROM {catalog}.harvest.note "
+        "SELECT note_id, work_ref, received_at, gaps_json FROM {catalog}.harvest.note "
         f"WHERE {_NOT_EVAL} ORDER BY received_at, note_id", [EVAL_TEAM]
     ):
         for g in loads(n["gaps_json"], []) or []:
-            out.append({**g, "note_id": n["note_id"], "received_at": n["received_at"]})
+            out.append({**g, "note_id": n["note_id"], "work_ref": n["work_ref"], "received_at": n["received_at"]})
     return out
 
 

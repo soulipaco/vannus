@@ -24,7 +24,8 @@ from vannus.loop.facts import fact_id
 BUNDLE_KEYS = {"bundle_version", "base_release_id", "facts"}
 FACT_KEYS = {"about", "predicate", "value", "qualifiers", "domain", "statement", "check_sql", "evidence"}
 EVIDENCE_KEYS = {"source_system", "source_ref"}
-EVIDENCE_SOURCES = ("note", "receipt")
+EVIDENCE_SOURCES = ("note", "receipt", "answer")  # answer: a gap answered by a person (phase 1c)
+QUALIFIER_KEYS = ("metric", "alias")             # alias: value_alias only (phase 1c)
 
 
 def _keys(obj: Any, expected: set[str], where: str) -> None:
@@ -57,8 +58,8 @@ def validate_bundle(bundle: Any) -> dict:
         if not isinstance(f["statement"], str) or not 1 <= len(f["statement"]) <= 300:
             raise ValidationError(f"{where}.statement must be 1..300 characters")
         q = f["qualifiers"]
-        if not isinstance(q, dict) or set(q) - {"metric"} or not all(isinstance(v, str) and v for v in q.values()):
-            raise ValidationError(f"{where}.qualifiers may only hold 'metric' (a metric id)")
+        if not isinstance(q, dict) or set(q) - set(QUALIFIER_KEYS) or not all(isinstance(v, str) and v for v in q.values()):
+            raise ValidationError(f"{where}.qualifiers may only hold 'metric' (a metric id) or 'alias'")
         if f["check_sql"] is not None and not isinstance(f["check_sql"], str):
             raise ValidationError(f"{where}.check_sql must be a string or null")
         if not isinstance(f["evidence"], list):
@@ -66,7 +67,7 @@ def validate_bundle(bundle: Any) -> dict:
         for j, e in enumerate(f["evidence"]):
             _keys(e, EVIDENCE_KEYS, f"{where}.evidence[{j}]")
             if e["source_system"] not in EVIDENCE_SOURCES or not isinstance(e["source_ref"], str) or not e["source_ref"]:
-                raise ValidationError(f"{where}.evidence[{j}] must name a note or receipt")
+                raise ValidationError(f"{where}.evidence[{j}] must name a note, a receipt or an answer")
     ids = [fact_id(f) for f in b["facts"]]
     if len(ids) != len(set(ids)):
         raise ValidationError("a bundle may not hold the same fact twice")

@@ -6,6 +6,7 @@ variables, and the only place where the default catalog name appears.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import tomllib
@@ -42,6 +43,9 @@ class Config:
     # Phase 1b: path of the coding-agent CLI the pilot runs (Claude Code).
     # Empty means: env VANNUS_AGENT_CLI, else `claude` on PATH.
     agent_cli: str = ""
+    # Phase 1c: which synthetic estate (package data) to use. ``estate1`` is
+    # the phase-1 estate and is the default; ``estate2`` needs ``vannus.estate2``.
+    estate_set: str = "estate1"
 
     # Paths derived from data_dir -------------------------------------------
     @property
@@ -64,11 +68,37 @@ class Config:
     def estate_repo_dir(self) -> Path:
         return self.data_path / "estate_repo"
 
+    @property
+    def estate_package(self) -> str:
+        """The package holding ``estate.sql``, ``grants.yml``, ``metrics.yml``,
+        ``principals.yml`` and ``traps.yml`` for the selected estate."""
+        return ESTATE_SETS[self.estate_set][0]
+
+    @property
+    def tasks_package(self) -> str:
+        """The package holding the selected estate's ``tasks.yml``."""
+        return ESTATE_SETS[self.estate_set][1]
+
     def pseudonym_key(self) -> bytes | None:
         """The pseudonymisation key from the environment variable named in
         ``pseudonym_key_env``; ``None`` when it is not set."""
         value = os.environ.get(self.pseudonym_key_env)
         return value.encode("utf-8") if value else None
+
+
+# estate_set -> (package of the estate files, package of tasks.yml). For
+# estate1 both stay where phase 1 put them, so nothing changes for it.
+ESTATE_SETS: dict[str, tuple[str, str]] = {
+    "estate1": ("vannus.estate", "vannus.bench"),
+    "estate2": ("vannus.estate2", "vannus.estate2"),
+}
+
+
+def _package_exists(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ModuleNotFoundError:
+        return False
 
 
 _CHOICES: dict[str, set[str]] = {
@@ -131,6 +161,12 @@ def _validate(values: dict[str, Any]) -> dict[str, Any]:
     _int("retention_content_hours", out["retention_content_hours"], 1, 168)
     if not isinstance(out["agent_cli"], str):
         raise ConfigError("agent_cli must be a path string")
+    if out["estate_set"] not in ESTATE_SETS:
+        raise ConfigError(f"estate_set must be one of {sorted(ESTATE_SETS)}, got {out['estate_set']!r}")
+    for package in dict.fromkeys(ESTATE_SETS[out["estate_set"]]):
+        if not _package_exists(package):
+            raise ConfigError(f"estate_set = {out['estate_set']!r} needs the package {package}, which is not "
+                              "installed in this checkout yet")
     return out
 
 
@@ -188,4 +224,4 @@ def render_sql(text: str, cfg: Config) -> str:
     return text.replace("{catalog}", cfg.catalog).replace("{estate}", cfg.estate_catalog)
 
 
-__all__ = ["Config", "load_config", "render_sql"]
+__all__ = ["Config", "load_config", "render_sql", "ESTATE_SETS"]

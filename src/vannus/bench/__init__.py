@@ -97,13 +97,15 @@ def task_from_dict(d: dict) -> TaskSpec:
     )
 
 
-def load_tasks(split: str | None = None, path: str | Path | None = None) -> list[TaskSpec]:
+def load_tasks(split: str | None = None, path: str | Path | None = None, cfg: Any = None) -> list[TaskSpec]:
     """Tasks from the packaged ``vannus/bench/tasks.yml`` or from ``path``,
-    optionally filtered by split."""
+    optionally filtered by split. With ``cfg``, the ``tasks.yml`` of the
+    estate that ``estate_set`` selects (``vannus.bench`` for estate1)."""
     if split is not None and split not in SPLITS:
         raise ValidationError(f"split must be one of {SPLITS}")
     if path is None:
-        text = resources.files("vannus.bench").joinpath("tasks.yml").read_text(encoding="utf-8")
+        package = cfg.tasks_package if cfg is not None else "vannus.bench"
+        text = resources.files(package).joinpath("tasks.yml").read_text(encoding="utf-8")
     else:
         text = Path(path).read_text(encoding="utf-8")
     raw = yaml.safe_load(text) or {}
@@ -114,8 +116,8 @@ def load_tasks(split: str | None = None, path: str | Path | None = None) -> list
     return [t for t in tasks if split is None or t.split == split]
 
 
-def get_task(task_id: str, path: str | Path | None = None) -> TaskSpec:
-    for t in load_tasks(path=path):
+def get_task(task_id: str, path: str | Path | None = None, cfg: Any = None) -> TaskSpec:
+    for t in load_tasks(path=path, cfg=cfg):
         if t.task_id == task_id:
             return t
     raise ValidationError(f"unknown task: {task_id}")

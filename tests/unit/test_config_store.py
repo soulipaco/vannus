@@ -69,7 +69,7 @@ def test_catalog_is_configuration(tmp_path):
     init_store(store, cfg)  # idempotent
     tables = store.query("SELECT table_catalog, table_schema, table_name FROM information_schema.tables "
                          "WHERE table_catalog IN ('x_hub', 'ai_hub')")
-    assert len(tables) == 22 and {t["table_catalog"] for t in tables} == {"x_hub"}
+    assert len(tables) == 23 and {t["table_catalog"] for t in tables} == {"x_hub"}  # 23: phase 1c gap_answer
     assert {t["table_schema"] for t in tables} == {"ontology", "harvest_restricted", "harvest", "loop"}
     assert store.query("SELECT release_id, kind FROM {catalog}.loop.release") == \
         [{"release_id": GENESIS_RELEASE_ID, "kind": "genesis"}]

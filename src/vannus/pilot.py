@@ -139,8 +139,8 @@ class PilotPlan:
 
 # -- pieces ------------------------------------------------------------------------------
 
-def select_tasks(ids: list[str] | tuple[str, ...]) -> list[TaskSpec]:
-    """Practice tasks only, at most five, no duplicates."""
+def select_tasks(ids: list[str] | tuple[str, ...], cfg: Config | None = None) -> list[TaskSpec]:
+    """Practice tasks only, at most five, no duplicates (from the estate ``cfg`` selects)."""
     ids = [i.strip() for i in ids if i and i.strip()]
     if not ids:
         raise ValidationError("no tasks given")
@@ -148,7 +148,7 @@ def select_tasks(ids: list[str] | tuple[str, ...]) -> list[TaskSpec]:
         raise ValidationError("a task is listed twice")
     if len(ids) > MAX_SESSIONS:
         raise ValidationError(f"the pilot runs at most {MAX_SESSIONS} sessions")
-    by_id = {t.task_id: t for t in load_tasks()}
+    by_id = {t.task_id: t for t in load_tasks(cfg=cfg)}
     out = []
     for i in ids:
         t = by_id.get(i)
@@ -261,7 +261,7 @@ def server_commands(cfg: Config, opts: PilotOptions, answers_path: Path,
 
 
 def plan_pilot(cfg: Config, opts: PilotOptions, work_refs: dict[str, str] | None = None) -> PilotPlan:
-    tasks = select_tasks(opts.tasks)
+    tasks = select_tasks(opts.tasks, cfg)
     if not opts.model:
         raise ValidationError("--model is required")
     if opts.max_turns < 1 or opts.timeout_seconds <= 0:
@@ -513,7 +513,7 @@ def run_pilot(cfg: Config, opts: PilotOptions, launcher: Launcher | None = None,
         raise ConfigError("the pilot needs usage_source = 'client_output'")
     if not opts.agent_cli and launcher is None:
         raise ConfigError("no Claude Code CLI: set agent_cli in vannus.toml, VANNUS_AGENT_CLI or --agent-cli")
-    tasks = select_tasks(opts.tasks)
+    tasks = select_tasks(opts.tasks, cfg)
     principal = LocalAuth(cfg).resolve(PILOT_TOKEN)
     if principal is None:  # pragma: no cover - principals.yml is package data
         raise ConfigError(f"unknown pilot token {PILOT_TOKEN}")

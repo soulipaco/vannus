@@ -4,6 +4,9 @@
 base release is still current, writes one canonical JSON file per fact the
 new release holds into the knowledge repository, commits, records an
 immutable release with the commit and the digest, and moves ``stable``.
+Overlapping proposals are accepted in the publish order of
+``vannus.loop.order`` (``OutOfOrder`` otherwise), and the published
+proposal's order key is recorded on the release (phase 1c).
 ``rollback`` creates a new release equal to an earlier one. ``stop``
 withdraws one fact at once, independent of releases; ``lift`` undoes it.
 """
@@ -17,7 +20,7 @@ from pathlib import Path
 from vannus import _git
 from vannus._util import canonical_json, loads, utc_now
 from vannus.config import Config
-from vannus.errors import DigestMismatch, NotApproved, StaleBase, ValidationError
+from vannus.errors import DigestMismatch, NotApproved, OutOfOrder, StaleBase, ValidationError
 from vannus.loop import facts as F
 from vannus.loop.bundle import bundle_digest, bundle_fact_ids
 from vannus.loop.review import current_proposal
@@ -73,6 +76,13 @@ def publish(store, cfg: Config, proposal_id: str, now: datetime | None = None) -
     current = F.current_release(store)
     if p["base_release_id"] != current:
         raise StaleBase(f"proposal {proposal_id} is based on {p['base_release_id']}, current is {current}; rebase it")
+    from vannus.loop.order import blockers, order_key
+
+    first = blockers(store, cfg, proposal_id)
+    if first:
+        raise OutOfOrder(f"proposal {proposal_id} touches the same tasks as {', '.join(first)}, which come first in "
+                         "the publish order; publish, reject or revise those first (vannus review list)")
+    key = order_key(store, proposal_id, json.loads(p["signal_ids_json"] or "[]"))
 
     ts = utc_now(now)
     new_ids = bundle_fact_ids(p["bundle"])
@@ -84,8 +94,9 @@ def publish(store, cfg: Config, proposal_id: str, now: datetime | None = None) -
     commit = _write_repo(cfg, release_id, items, contents, f"publish {proposal_id} rev {p['rev']}", ts)
     with store.transaction():
         store.execute(
-            "INSERT INTO {catalog}.loop.release VALUES (?, ?, 'publish', ?, ?, ?, ?)",
-            [release_id, current, proposal_id, p["digest"], commit, ts],
+            "INSERT INTO {catalog}.loop.release (release_id, parent_id, kind, proposal_id, digest, git_commit, "
+            "created_at, order_key) VALUES (?, ?, 'publish', ?, ?, ?, ?, ?)",
+            [release_id, current, proposal_id, p["digest"], commit, ts, key],
         )
         store.executemany("INSERT INTO {catalog}.loop.release_item VALUES (?, ?)", [[release_id, f] for f in items])
         for f in p["bundle"]["facts"]:
@@ -113,7 +124,8 @@ def rollback(store, cfg: Config, to_release_id: str, now: datetime | None = None
     commit = _write_repo(cfg, release_id, items, _contents(store, items), f"rollback to {to_release_id}", ts)
     with store.transaction():
         store.execute(
-            "INSERT INTO {catalog}.loop.release VALUES (?, ?, 'rollback', NULL, NULL, ?, ?)",
+            "INSERT INTO {catalog}.loop.release (release_id, parent_id, kind, proposal_id, digest, git_commit, "
+            "created_at) VALUES (?, ?, 'rollback', NULL, NULL, ?, ?)",
             [release_id, current, commit, ts],
         )
         store.executemany("INSERT INTO {catalog}.loop.release_item VALUES (?, ?)", [[release_id, f] for f in items])

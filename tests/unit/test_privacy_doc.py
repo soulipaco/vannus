@@ -21,7 +21,7 @@ def ddl_columns() -> dict[str, list[str]]:
 def test_privacy_doc_lists_every_table():
     text = DOC.read_text(encoding="utf-8")
     tables = ddl_columns()
-    assert len(tables) == 22
+    assert len(tables) == 23  # phase 1c: loop.gap_answer
     for qualified in tables:
         schema, table = qualified.split(".")
         assert f"`{{catalog}}.{schema}`" in text, schema

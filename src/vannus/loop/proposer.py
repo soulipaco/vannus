@@ -17,7 +17,7 @@ from vannus.loop.bundle import bundle_digest
 from vannus.loop.signals import Signal, derive_signals
 from vannus.ontology.graph import parse_edge_id
 
-ACTIVE_STATES = ("drafted", "gate_failed", "gated", "approved")
+ACTIVE_STATES = ("drafted", "gate_failed", "gated", "approved", "subsumed")
 
 
 def _short(node_id: str) -> str:
@@ -45,6 +45,16 @@ def statement_for(fact: dict) -> str:
         s = f"{_short(table)} is uniquely keyed by {v}; join on {v}."
     elif p == "soft_delete_column":
         s = f"Rows of {_short(about[0])} with {v} set are soft-deleted; filter {v} IS NULL."
+    elif p == "fiscal_year_start":
+        s = f"The business year for {_short(about[0])} starts on {v} (MM-DD)."
+    elif p == "excluded_values":
+        metric = (fact.get("qualifiers") or {}).get("metric")
+        scope = f" from {metric.split(':', 1)[-1]}" if metric else " from metrics over its table"
+        s = f"Rows whose {_short(about[0])} is one of {v} are left out{scope}."
+    elif p == "value_alias":
+        s = f"In {_short(about[0])}, {(fact.get('qualifiers') or {}).get('alias')} is an earlier value meaning {v}."
+    elif p == "net_of":
+        s = f"{about[0].split(':', 1)[-1]} is net of {v}: subtract {v} from the measure."
     else:
         s = f"{', '.join(_short(a) for a in about)}: {p} = {v}."
     return f"{s} (domain {fact['domain']})"[:300]
@@ -95,7 +105,7 @@ def propose(store, cfg: Config, now: datetime | None = None) -> list[str]:
             active.add(F.fact_id(f))
 
     created = []
-    rank = {"correction": 0, "note_claim": 1}
+    rank = {"answer": -1, "correction": 0, "note_claim": 1}
     with store.transaction():
         for s in sorted(merged.values(), key=lambda s: (rank.get(s.kind, 9), s.subject_id, s.predicate, s.value)):
             fact = fact_from_signal(s)

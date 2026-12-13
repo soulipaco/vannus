@@ -169,10 +169,15 @@ def test_stale_base_then_rebase(env):
     submit_trap(env, "T5")
     pid4 = t4_proposal(env)
     pid5 = proposal_for(env, "soft_delete_column", "deleted_at")
-    for pid in (pid4, pid5):
+    assert review.show(env.store, pid4)["bundle"]["base_release_id"] == review.show(env.store, pid5)["bundle"][
+        "base_release_id"]
+    # T5 first: gated and approved before T4 is, so the publish order (phase 1c) lets it go
+    for pid in (pid5,):
         assert run_gate(env.store, env.cfg, pid).passed
         review.approve(env.store, pid, review.show(env.store, pid)["digest"], "reviewer")
     r1 = publish(env.store, env.cfg, pid5)
+    assert run_gate(env.store, env.cfg, pid4).passed  # still on the old base
+    review.approve(env.store, pid4, review.show(env.store, pid4)["digest"], "reviewer")
     n = env.store.scalar("SELECT COUNT(*) FROM {catalog}.loop.release")
     with pytest.raises(StaleBase):
         publish(env.store, env.cfg, pid4)

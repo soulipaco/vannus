@@ -38,10 +38,14 @@ Each predicate takes one shape. Ids are written as `get_asset` returns them; `<â
 | `unique_key` | exactly one table id, optionally with column ids of that same table | the bare name of the column that identifies one row of the table | `about: ["table:<catalog>.<schema>.<table>"]`, `value: "<column>"` |
 | `join_role` | exactly one `JOINS_WITH` edge id | `filter_only`: the other table only selects which rows of the edge's source table count, and is not joined in | `about: [<edge id>]`, `value: "filter_only"`, `qualifiers: {"metric": "metric:<name>"}`; the edge id is shown below the table |
 | `soft_delete_column` | exactly one table id | the bare name of the column whose set value marks a row as removed | `about: ["table:<catalog>.<schema>.<table>"]`, `value: "<column>"` |
+| `fiscal_year_start` | exactly one date column id | the month and day the business year starts on, as `MM-DD` | `about: ["column:<catalog>.<schema>.<table>.<date column>"]`, `value: "07-01"` |
+| `excluded_values` | exactly one column id | a JSON array, written as a string, of the column's values whose rows are left out of metrics over its table | `about: ["column:<catalog>.<schema>.<table>.<column>"]`, `value: "[\"A\",\"B\"]"`; add `qualifiers: {"metric": "metric:<name>"}` if it holds for one metric only |
+| `value_alias` | exactly one column id | the value in use now; `qualifiers.alias` holds an earlier value that means the same | `about: ["column:<catalog>.<schema>.<table>.<column>"]`, `value: "<value now>"`, `qualifiers: {"alias": "<earlier value>"}` |
+| `net_of` | exactly one metric id | the bare name of a column on the metric's measure table whose value is taken off the measure | `about: ["metric:<name>"]`, `value: "<column>"` |
 
 An edge id has the form `edge:table:<catalog>.<schema>.<from table>|JOINS_WITH|table:<catalog>.<schema>.<to table>`; copy it from the `edges` that `get_asset` returns.
 
-`qualifiers` may hold only `metric`, a metric id; `join_role` uses it to limit the role to one metric. Leave it empty otherwise. A claim that does not fit its shape comes back in `rejected_claims` with reason `invalid_shape` and a hint: correct it and send it again.
+`qualifiers` may hold `metric`, a metric id: `join_role` and `excluded_values` use it to limit the claim to one metric. `value_alias` needs `alias` instead. Leave it empty otherwise. A claim that does not fit its shape comes back in `rejected_claims` with reason `invalid_shape` and a hint: correct it and send it again.
 
 Call `report_gap` when you needed something and Vannus did not have it, even if you then worked it out yourself. Include the work reference.
 

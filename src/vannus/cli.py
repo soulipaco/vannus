@@ -87,6 +87,25 @@ def _parser() -> argparse.ArgumentParser:
     rj.add_argument("--role", required=True)
     rj.add_argument("--reason", required=True)
     rv.add_parser("rebase").add_argument("id")
+    rv.add_parser("list", help="open proposals in publish order, the tasks each touches, counts by state")
+
+    gp = sub.add_parser("gap", help="the gap queue: gaps agents raised, answered by a person (phase 1c)")
+    gsub = gp.add_subparsers(dest="sub", required=True)
+    gl = gsub.add_parser("list", help="open gaps grouped by subject, most-raised first")
+    gl.add_argument("--json", action="store_true", help="print JSON instead of text")
+    ga = gsub.add_parser("answer", help="answer open gaps of one group: a fact, not an issue, or unknown")
+    ga.add_argument("ids", nargs="+", help="gap ids from vannus gap list (one group)")
+    ga.add_argument("--role", required=True, help="the answerer's role, for example domain_owner; never a name")
+    outcome = ga.add_mutually_exclusive_group(required=True)
+    outcome.add_argument("--fact", action="store_true", help="answer with a claim (--about, --predicate, --value)")
+    outcome.add_argument("--not-an-issue", action="store_true", help="close the gaps; needs --reason")
+    outcome.add_argument("--unknown", action="store_true", help="leave the gaps open, marked as seen")
+    ga.add_argument("--about", action="append", help="--fact: an id the claim is about (repeat for several)")
+    ga.add_argument("--predicate", help="--fact: a predicate of the closed vocabulary")
+    ga.add_argument("--value", help="--fact: the value")
+    ga.add_argument("--qualifier", action="append", metavar="KEY=VALUE", help="--fact: metric=<id> or alias=<value>")
+    ga.add_argument("--domain", help="--fact: the business area (default sales)")
+    ga.add_argument("--reason", help="--not-an-issue: why the gap is not an issue")
 
     rl = sub.add_parser("release", help="publish, roll back, stop").add_subparsers(dest="sub", required=True)
     rl.add_parser("publish").add_argument("id")
@@ -259,8 +278,14 @@ def run(argv: list[str] | None = None) -> int:
             elif args.sub == "reject":
                 review.reject(store, args.id, args.role, args.reason)
                 print(f"rejected {args.id}")
+            elif args.sub == "list":
+                from vannus.loop.order import queue
+
+                _print(queue(store, cfg))
             else:
                 print(f"{args.id} is now rev {review.rebase(store, args.id)}")
+        elif args.cmd == "gap":
+            return _gap(store, cfg, args)
         elif args.cmd == "release":
             from vannus.loop import release
 
@@ -280,6 +305,55 @@ def run(argv: list[str] | None = None) -> int:
             _print(measure(store, cfg, args.plan))
     finally:
         store.close()
+    return 0
+
+
+def format_gap_queue(groups: list[dict]) -> str:
+    if not groups:
+        return "No open gaps."
+    out = [f"{len(groups)} open gap group(s), most-raised first (sessions = distinct work refs)."]
+    for i, g in enumerate(groups, 1):
+        head = g["subject"] or f"no subject: {g['group'][len('question:'):]}"
+        out += ["", f"{i}. {head}",
+                f"   sessions {g['sessions']}, raised {g['raised']} ({g['without_work_ref']} without a work ref), "
+                f"first {g['first_seen']}, last {g['last_seen']}"]
+        if g["seen_as_unknown"]:
+            out.append(f"   marked unknown at {g['seen_as_unknown']}")
+        out.append(f"   gap ids: {' '.join(g['gap_ids'])}")
+        out += [f"   - {q}" for q in g["questions"]]
+    return "\n".join(out)
+
+
+def _gap(store, cfg, args) -> int:
+    from vannus.errors import ValidationError
+    from vannus.loop.gaps import answer_gap, gap_queue
+
+    if args.sub == "list":
+        groups = gap_queue(store)
+        if args.json:
+            _print(groups)
+        else:
+            print(format_gap_queue(groups))
+        return 0
+    claim_flags = [n for n in ("about", "predicate", "value", "qualifier", "domain") if getattr(args, n)]
+    if claim_flags and not args.fact:
+        raise ValidationError(f"--{', --'.join(claim_flags)} only go with --fact")
+    if args.reason is not None and not args.not_an_issue:
+        raise ValidationError("--reason only goes with --not-an-issue")
+    fact = None
+    if args.fact:
+        qualifiers = {}
+        for q in args.qualifier or []:
+            key, sep, value = q.partition("=")
+            if not sep or not key or not value:
+                raise ValidationError(f"--qualifier must be KEY=VALUE, got {q!r}")
+            qualifiers[key] = value
+        fact = {"about": args.about or [], "predicate": args.predicate, "value": args.value,
+                "qualifiers": qualifiers, "domain": args.domain or "sales"}
+    if args.not_an_issue and not args.reason:
+        raise ValidationError("--not-an-issue needs --reason")
+    _print(answer_gap(store, cfg, args.ids, args.role, fact=fact,
+                      not_an_issue=args.reason if args.not_an_issue else None, unknown=args.unknown))
     return 0
 
 

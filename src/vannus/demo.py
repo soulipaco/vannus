@@ -320,7 +320,8 @@ def run_demo(data_dir: Path, evidence_path: Path | None, say: Callable[[str], No
               f"approve, revise, publish -> {voided}")
 
         # -- 12. stale base ----------------------------------------------------------------------------
-        section("Stale base refuses", "T4 and T5 gated and approved on the same base; T5 published first")
+        section("Stale base refuses", "T4 and T5 drafted on the same base; T5 gated, approved and published first, "
+                "then T4 gated and approved on that old base")
 
         def gate_and_approve(pid: str) -> None:
             g = run_gate(store, cfg, pid)
@@ -328,9 +329,11 @@ def run_demo(data_dir: Path, evidence_path: Path | None, say: Callable[[str], No
                 raise RuntimeError(f"gate failed for {pid}: {g.reasons}")
             review.approve(store, pid, review.show(store, pid)["digest"], "reviewer", now=clock.tick())
 
-        gate_and_approve(p_t4)
+        # T5 goes first; with T4 (a verified correction) already gated, the
+        # publish order would put T4 first instead (phase 1c, OutOfOrder).
         gate_and_approve(p_t5)
         rel_t5 = publish(store, cfg, p_t5, now=clock.tick())
+        gate_and_approve(p_t4)
         stable_before = F.current_release(store)
         try:
             publish(store, cfg, p_t4, now=clock.tick())

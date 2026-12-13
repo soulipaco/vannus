@@ -32,6 +32,13 @@ feeds a proposal.
 (read-only), then prints every session it would start, with its arm, task and
 server release, and the total. It starts nothing, issues no work reference and
 writes nothing.
+
+Phase 1c: a plan may name its own arms (``arms``, see ``vannus.loop.measure``),
+for example baseline, claims and answers. Each arm's release is fixed when
+the run starts (``genesis``, ``stable`` as it is then, or a named release id)
+and served by a context server the operator starts with ``--release``; the
+client still cannot choose one. The report gives every arm against the
+baseline. A plan without ``arms`` runs, prints and reports exactly as in 1b.
 """
 
 from __future__ import annotations
@@ -52,7 +59,7 @@ from vannus.bench.server import read_answers
 from vannus.config import Config
 from vannus.errors import ConfigError, ValidationError
 from vannus.loop.gate import EVAL_TOKEN
-from vannus.loop.measure import MeasureReport, check_plan, read_plan, record_plan
+from vannus.loop.measure import MeasureReport, check_plan, plan_arms, read_plan, record_plan
 from vannus.pilot import (
     SESSION_ENV,
     TOKEN_ENV,
@@ -108,17 +115,48 @@ class MeasureRun:
     env_additions: dict[str, str]
     skill: str
     blocks: list[Block] = field(default_factory=list)
+    # (name, release as the plan wrote it, release id served); 1b's two arms by default
+    arms: list[tuple[str, str, str]] = field(default_factory=list)
 
     @property
     def sessions(self) -> list[SessionPlan]:
         return [s for b in self.blocks for s in b.sessions]
+
+    @property
+    def named_arms(self) -> bool:
+        """Whether the plan names its arms (phase 1c) rather than using 1b's two."""
+        return "arms" in self.plan
+
+    @property
+    def arm_names(self) -> list[str]:
+        return [a[0] for a in self.arms]
+
+
+def resolve_arms(plan: dict, genesis: str, stable: str, known: set[str] | None = None) -> list[tuple[str, str, str]]:
+    """Each arm with the release id it serves. ``known`` is the set of release
+    ids in the store (``None`` when it cannot be read, as in a dry run without
+    a store); a named release must be one of them."""
+    out = []
+    for a in plan_arms(plan):
+        spec = a["release"]
+        if spec == "genesis":
+            rid = genesis
+        elif spec == "stable":
+            rid = stable
+        else:
+            if known is not None and spec not in known:
+                raise ValidationError(f"arm {a['name']}: unknown release {spec}")
+            rid = spec
+        out.append((a["name"], spec, rid))
+    return out
 
 
 # -- planning --------------------------------------------------------------------------
 
 def plan_agent_measure(cfg: Config, plan: dict, digest: str, plan_path: str, opts: PilotOptions,
                        genesis: str, stable: str, heldout: dict,
-                       work_refs: dict[tuple[int, str, str], str] | None = None) -> MeasureRun:
+                       work_refs: dict[tuple[int, str, str], str] | None = None,
+                       known_releases: set[str] | None = None) -> MeasureRun:
     """Every block and session of the run. ``work_refs`` maps (repeat, arm,
     task id) to an issued work ref; without it the sessions carry a
     placeholder (dry run)."""
@@ -140,10 +178,10 @@ def plan_agent_measure(cfg: Config, plan: dict, digest: str, plan_path: str, opt
                               literal_token=EVAL_TOKEN if opts.token_in_config else None),
         env_additions={TOKEN_ENV: EVAL_TOKEN, **SESSION_ENV},
         skill=skill,
+        arms=resolve_arms(plan, genesis, stable, known_releases),
     )
     for repeat in range(1, plan["runs_per_task"] + 1):
-        for arm in ARMS:
-            release = genesis if arm == "baseline" else stable
+        for arm, _spec, release in run.arms:
             name = f"r{repeat}-{arm}"
             bdir = run_dir / name
             block = Block(name, arm, repeat, release, bdir,
@@ -176,8 +214,18 @@ def format_measure_dry_run(run: MeasureRun) -> str:
         f"runs_per_task: {r}   min_gain: {plan['min_gain']}   client: {plan['client']}",
         "",
         "## Arms (the release is fixed by the operator when the context server starts; no client chooses it)",
-        f"baseline: genesis release {run.genesis}",
-        f"release:  stable, pinned at the start of the run to {run.stable}",
+    ]
+    if not run.named_arms:
+        out += [f"baseline: genesis release {run.genesis}",
+                f"release:  stable, pinned at the start of the run to {run.stable}"]
+    else:
+        width = max(len(a[0]) for a in run.arms) + 1
+        for name, spec, rid in run.arms:
+            what = ("genesis release" if spec == "genesis" else
+                    "stable, pinned at the start of the run to" if spec == "stable" else "release")
+            out.append(f"{name + ':':<{width}} {what} {rid}")
+        out.append("Each arm after the first is reported against the baseline.")
+    out += [
         "",
         "## Server blocks (both servers start before a block and stop after it, in this order)",
     ]
@@ -188,13 +236,14 @@ def format_measure_dry_run(run: MeasureRun) -> str:
     out += ["", f"## MCP configuration, written to {run.mcp_config_path}", json.dumps(run.mcp_config, indent=2), "",
             "## Environment added to each session (the rest is inherited)"]
     out += [f"{k}={v}" for k, v in sorted(run.env_additions.items())]
+    aw = max(8, *(len(a) for a in run.arm_names))
     out += ["", "## Appended system prompt (plugin/skills/vannus/SKILL.md without frontmatter)", run.skill,
             "## Sessions, in the order they start",
-            f"{'#':>4}  {'repeat':>6}  {'arm':<8}  {'task':<4}  server release"]
+            f"{'#':>4}  {'repeat':>6}  {'arm':<{aw}}  {'task':<4}  server release"]
     for i, s in enumerate(run.sessions, 1):
-        out.append(f"{i:>4}  {s.repeat:>6}  {s.arm:<8}  {s.task.task_id:<4}  {s.release}")
+        out.append(f"{i:>4}  {s.repeat:>6}  {s.arm:<{aw}}  {s.task.task_id:<4}  {s.release}")
     total = len(run.sessions)
-    out += ["", f"Total: {total} sessions = {n_tasks} tasks x {len(ARMS)} arms x {r} runs per task", "",
+    out += ["", f"Total: {total} sessions = {n_tasks} tasks x {len(run.arms)} arms x {r} runs per task", "",
             "## Command and prompt per task (the same in both arms and every repeat, except the work reference)"]
     seen: set[str] = set()
     for s in run.sessions:
@@ -205,6 +254,10 @@ def format_measure_dry_run(run: MeasureRun) -> str:
                 json.dumps(s.argv, indent=2, ensure_ascii=False), "prompt:", s.prompt, ""]
     out.append(f"Total: {total} sessions")
     return "\n".join(out)
+
+
+def _release_ids(store) -> set[str]:
+    return {r["release_id"] for r in store.query("SELECT release_id FROM {catalog}.loop.release")}
 
 
 def _read_only_store(cfg: Config):
@@ -233,11 +286,12 @@ def dry_run(cfg: Config, plan_path: str | Path, opts: PilotOptions) -> str:
     notes = []
     if store is None:
         plan, digest = read_plan(plan_path)
-        heldout = {t.task_id: t for t in load_tasks(split="heldout")}
+        heldout = {t.task_id: t for t in load_tasks(split="heldout", cfg=cfg)}
         unknown = [t for t in plan["tasks"] if t not in heldout]
         if unknown:
             raise ValidationError(f"plan lists tasks that are not held-out tasks: {unknown}")
         genesis, stable = GENESIS_PLACEHOLDER, STABLE_PLACEHOLDER
+        known = None
         notes.append("# note: no readable store, so the plan was not compared with an earlier run and the "
                      "release ids are placeholders")
     else:
@@ -245,9 +299,11 @@ def dry_run(cfg: Config, plan_path: str | Path, opts: PilotOptions) -> str:
             plan, digest, _key, _rec, heldout = check_plan(store, plan_path)
             genesis = F.genesis_release(store) or GENESIS_PLACEHOLDER
             stable = F.current_release(store) or STABLE_PLACEHOLDER
+            known = _release_ids(store)
         finally:
             store.close()
-    run = plan_agent_measure(cfg, plan, digest, str(plan_path), opts, genesis, stable, heldout)
+    run = plan_agent_measure(cfg, plan, digest, str(plan_path), opts, genesis, stable, heldout,
+                             known_releases=known)
     return "\n".join(notes + [format_measure_dry_run(run)])
 
 
@@ -286,14 +342,16 @@ def _prepare(cfg: Config, plan_path: str | Path, now: datetime | None):
         genesis, stable = F.genesis_release(store), F.current_release(store)
         if not genesis or not stable:
             raise ConfigError("the store has no genesis release or no stable channel: run vannus init")
+        known = _release_ids(store)
+        arms = [a[0] for a in resolve_arms(plan, genesis, stable, known)]  # refuses an unknown release
         if not recorded:
             record_plan(store, key, digest, utc_now(now))
         principal = LocalAuth(cfg).resolve(EVAL_TOKEN)
         refs = {(r, arm, tid): issue_work_ref(store, principal.name, "measure")
-                for r in range(1, plan["runs_per_task"] + 1) for arm in ARMS for tid in plan["tasks"]}
+                for r in range(1, plan["runs_per_task"] + 1) for arm in arms for tid in plan["tasks"]}
     finally:
         store.close()
-    return plan, digest, key, heldout, genesis, stable, refs, principal.name
+    return plan, digest, key, heldout, genesis, stable, refs, principal.name, known
 
 
 def run_agent_measure(cfg: Config, plan_path: str | Path, opts: PilotOptions, launcher: Launcher | None = None,
@@ -319,8 +377,8 @@ def run_agent_measure(cfg: Config, plan_path: str | Path, opts: PilotOptions, la
                                + "-" + uuid.uuid4().hex[:6])
     if (cfg.data_path / "measure" / opts.run_id).exists():
         raise FileExistsError(f"run directory exists: {cfg.data_path / 'measure' / opts.run_id}")
-    plan, digest, key, heldout, genesis, stable, refs, requester = _prepare(cfg, plan_path, now)
-    run = plan_agent_measure(cfg, plan, digest, str(plan_path), opts, genesis, stable, heldout, refs)
+    plan, digest, key, heldout, genesis, stable, refs, requester, known = _prepare(cfg, plan_path, now)
+    run = plan_agent_measure(cfg, plan, digest, str(plan_path), opts, genesis, stable, heldout, refs, known)
     run.run_dir.mkdir(parents=True, exist_ok=False)
     run.mcp_config_path.write_text(json.dumps(run.mcp_config, indent=2) + "\n", encoding="utf-8")
     (run.run_dir / "plan.txt").write_text(format_measure_dry_run(run), encoding="utf-8")
@@ -353,7 +411,8 @@ def run_agent_measure(cfg: Config, plan_path: str | Path, opts: PilotOptions, la
         if ingest:
             ingest_inputs.append(ingest)
 
-    report = _score(records, plan)
+    arm_names = run.arm_names
+    report = _score(records, plan, arm_names[-1])
     store = open_store(cfg)
     try:
         usage_report = ingest_client_output(store, cfg, ingest_inputs, run.run_dir / "usage.jsonl") \
@@ -367,11 +426,20 @@ def run_agent_measure(cfg: Config, plan_path: str | Path, opts: PilotOptions, la
                     [run.run_id, "measure", rec["task_id"], rec["arm"], None, rec["answer"], rec["passed"],
                      canonical_json([])],
                 )
-            store.execute(
-                "INSERT INTO {catalog}.loop.effect VALUES (?, ?, ?, ?, ?, ?, ?)",
-                [stable, EFFECT_METRIC, report.baseline_passed / report.runs, report.release_passed / report.runs,
-                 report.runs, report.runs, utc_now(now)],
-            )
+            if not run.named_arms:
+                store.execute(
+                    "INSERT INTO {catalog}.loop.effect VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [stable, EFFECT_METRIC, report.baseline_passed / report.runs,
+                     report.release_passed / report.runs, report.runs, report.runs, utc_now(now)],
+                )
+            else:
+                for name, _spec, rid in run.arms[1:]:
+                    rep = _score(records, plan, name)
+                    store.execute(
+                        "INSERT INTO {catalog}.loop.effect VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [rid, f"{EFFECT_METRIC}:{name}", rep.baseline_passed / rep.runs,
+                         rep.release_passed / rep.runs, rep.runs, rep.runs, utc_now(now)],
+                    )
     finally:
         store.close()
 
@@ -384,14 +452,15 @@ def run_agent_measure(cfg: Config, plan_path: str | Path, opts: PilotOptions, la
     return summary
 
 
-def _score(records: list[dict], plan: dict) -> MeasureReport:
-    """Pairs are (task, repeat): the baseline session and the release session."""
+def _score(records: list[dict], plan: dict, arm: str = "release") -> MeasureReport:
+    """Pairs are (task, repeat): the baseline session and the session of
+    ``arm`` (``release`` in a 1b plan)."""
     by = {(r["task_id"], r["repeat"], r["arm"]): bool(r["passed"]) for r in records}
     n, runs = len(plan["tasks"]), len(plan["tasks"]) * plan["runs_per_task"]
     bp = rp = w2r = r2w = 0
     for tid in plan["tasks"]:
         for rep in range(1, plan["runs_per_task"] + 1):
-            before, after = by.get((tid, rep, "baseline"), False), by.get((tid, rep, "release"), False)
+            before, after = by.get((tid, rep, "baseline"), False), by.get((tid, rep, arm), False)
             bp += before
             rp += after
             w2r += (not before) and after
@@ -399,16 +468,17 @@ def _score(records: list[dict], plan: dict) -> MeasureReport:
     return MeasureReport(n, runs, bp, rp, w2r, r2w)
 
 
-def tasks_moved(records: list[dict], plan: dict) -> list[str]:
-    """Held-out tasks that moved fail→pass, the count ``min_gain`` is compared
-    with. An arm passes a task when more than half of its runs pass; with one
-    run per task that is simply the run's result."""
+def tasks_moved(records: list[dict], plan: dict, arm: str = "release") -> list[str]:
+    """Held-out tasks that moved fail→pass from the baseline to ``arm``, the
+    count ``min_gain`` is compared with. An arm passes a task when more than
+    half of its runs pass; with one run per task that is simply the run's
+    result."""
     out = []
     for tid in plan["tasks"]:
         def arm_passes(arm: str) -> bool:
             runs = [r["passed"] for r in records if r["task_id"] == tid and r["arm"] == arm]
             return bool(runs) and sum(map(bool, runs)) * 2 > len(runs)
-        if not arm_passes("baseline") and arm_passes("release"):
+        if not arm_passes("baseline") and arm_passes(arm):
             out.append(tid)
     return out
 
@@ -419,11 +489,12 @@ def _summary(run: MeasureRun, opts: PilotOptions, records: list[dict], report: M
     keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     totals = {k: sum(r["usage"][k] for r in measured) for k in keys}
     costs = [r["usage"]["total_cost_usd"] for r in measured if r["usage"]["total_cost_usd"] is not None]
-    moved = tasks_moved(records, run.plan)
-    return {
+    last = run.arm_names[-1]
+    moved = tasks_moved(records, run.plan, last)
+    out = {
         "run_id": run.run_id, "model": opts.model, "client_version": version,
         "plan": {"path": run.plan_path, "sha256": run.digest, **run.plan},
-        "releases": {"baseline": run.genesis, "release": run.stable},
+        "releases": {name: rid for name, _spec, rid in run.arms},
         "sessions": len(records), "sessions_with_usage": len(measured),
         "report": asdict(report),
         "tasks_moved_fail_to_pass": moved,
@@ -433,7 +504,18 @@ def _summary(run: MeasureRun, opts: PilotOptions, records: list[dict], report: M
         "failures": {f"r{r['repeat']}-{r['arm']}-{r['task_id']}": r["failures"] for r in records if r["failures"]},
         "records": str(run.run_dir / "sessions.jsonl"),
     }
+    if run.named_arms:
+        # Every arm against the baseline (phase 1c); ``report`` and
+        # ``tasks_moved_fail_to_pass`` above are those of the last arm.
+        arms = {}
+        for name, spec, rid in run.arms[1:]:
+            m = tasks_moved(records, run.plan, name)
+            arms[name] = {"release": rid, "release_as_planned": spec,
+                          "report": asdict(_score(records, run.plan, name)),
+                          "tasks_moved_fail_to_pass": m, "min_gain_met": len(m) >= run.plan["min_gain"]}
+        out["arms_against_baseline"] = arms
+    return out
 
 
 __all__ = ["run_agent_measure", "plan_agent_measure", "format_measure_dry_run", "dry_run", "tasks_moved", "ARMS",
-           "MeasureRun"]
+           "resolve_arms", "MeasureRun"]

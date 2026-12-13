@@ -11,11 +11,19 @@ This function runs the deterministic client. A plan with ``client = "agent"``
 runs real headless sessions through ``vannus.agent_measure`` (``vannus
 measure --plan … --model …``), which applies the same plan checks
 (``check_plan``) and needs the store closed while its servers run.
+
+Phase 1c: an agent plan may name its arms, ``arms = [{name = "baseline",
+release = "genesis"}, {name = "claims", release = "<release id>"}, {name =
+"answers", release = "stable"}]``. The first arm is the baseline and must be
+called ``baseline``; ``release`` is ``genesis``, ``stable`` (read when the run
+starts) or a release id. Without ``arms`` a plan runs the two arms of phase
+1b exactly as before.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,6 +40,9 @@ from vannus.server.auth import LocalAuth
 from vannus.server.tools import ContextServer
 
 PLAN_KEYS = {"tasks", "runs_per_task", "min_gain", "client"}
+OPTIONAL_PLAN_KEYS = {"arms"}
+ARM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+DEFAULT_ARMS = ({"name": "baseline", "release": "genesis"}, {"name": "release", "release": "stable"})
 
 
 @dataclass(frozen=True)
@@ -53,7 +64,7 @@ def read_plan(plan_path: str | Path) -> tuple[dict, str]:
         plan = tomllib.loads(raw.decode("utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise ValidationError(f"invalid plan file: {exc}") from exc
-    missing, unknown = PLAN_KEYS - set(plan), set(plan) - PLAN_KEYS
+    missing, unknown = PLAN_KEYS - set(plan), set(plan) - PLAN_KEYS - OPTIONAL_PLAN_KEYS
     if missing or unknown:
         raise ValidationError(f"plan keys: missing {sorted(missing)}, unknown {sorted(unknown)}")
     if not isinstance(plan["tasks"], list) or not plan["tasks"] or not all(isinstance(t, str) for t in plan["tasks"]):
@@ -65,7 +76,35 @@ def read_plan(plan_path: str | Path) -> tuple[dict, str]:
         raise ValidationError("plan.runs_per_task must be >= 1 and plan.min_gain >= 0")
     if plan["client"] not in ("deterministic", "agent"):
         raise ValidationError("plan.client must be 'deterministic' or 'agent'")
+    if "arms" in plan:
+        _check_arms(plan)
     return plan, hashlib.sha256(raw).hexdigest()
+
+
+def _check_arms(plan: dict) -> None:
+    arms = plan["arms"]
+    if plan["client"] != "agent":
+        raise ValidationError("plan.arms applies to client = 'agent' only")
+    if not isinstance(arms, list) or len(arms) < 2:
+        raise ValidationError("plan.arms must list at least two arms")
+    names = []
+    for i, a in enumerate(arms):
+        if not isinstance(a, dict) or set(a) != {"name", "release"}:
+            raise ValidationError(f"plan.arms[{i}] must have exactly the keys name and release")
+        if not isinstance(a["name"], str) or not ARM_NAME.match(a["name"]):
+            raise ValidationError(f"plan.arms[{i}].name must be a short lower-case name such as claims")
+        if not isinstance(a["release"], str) or not a["release"]:
+            raise ValidationError(f"plan.arms[{i}].release must be genesis, stable or a release id")
+        names.append(a["name"])
+    if len(names) != len(set(names)):
+        raise ValidationError("plan.arms names must differ")
+    if names[0] != "baseline":
+        raise ValidationError("the first arm is the baseline and must be named baseline")
+
+
+def plan_arms(plan: dict) -> list[dict]:
+    """The plan's arms, in order; the two phase-1b arms when it names none."""
+    return [dict(a) for a in plan.get("arms") or DEFAULT_ARMS]
 
 
 def mark_consumed(store, task_id: str, reason: str, now: datetime | None = None) -> None:
@@ -87,7 +126,7 @@ def check_plan(store, plan_path: str | Path) -> tuple[dict, str, str, bool, dict
     recorded = store.query("SELECT plan_digest FROM {catalog}.loop.measure_plan WHERE plan_path = ?", [key])
     if recorded and recorded[0]["plan_digest"] != digest:
         raise PlanChanged(f"plan {key} changed since its first run")
-    heldout = {t.task_id: t for t in load_tasks(split="heldout")}
+    heldout = {t.task_id: t for t in load_tasks(split="heldout", cfg=store.cfg)}
     unknown = [t for t in plan["tasks"] if t not in heldout]
     if unknown:
         raise ValidationError(f"plan lists tasks that are not held-out tasks: {unknown}")
@@ -140,4 +179,5 @@ def measure(store, cfg: Config, plan_path: str | Path, client: str = "determinis
     return MeasureReport(n, runs, bp, rp, w2r, r2w)
 
 
-__all__ = ["measure", "mark_consumed", "MeasureReport", "read_plan", "check_plan", "record_plan"]
+__all__ = ["measure", "mark_consumed", "MeasureReport", "read_plan", "check_plan", "record_plan", "plan_arms",
+           "DEFAULT_ARMS"]
