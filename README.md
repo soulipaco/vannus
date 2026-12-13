@@ -139,7 +139,8 @@ Two coding agents from two vendors built Vannus in one repository, each in its o
 | ![Python](https://img.shields.io/badge/Python-1e2a32?style=flat-square&logo=python&logoColor=white) | Everything; managed with uv |
 | ![DuckDB](https://img.shields.io/badge/DuckDB-1e2a32?style=flat-square&logo=duckdb&logoColor=white) | Local store and estates |
 | ![MCP](https://img.shields.io/badge/MCP-1e2a32?style=flat-square) | The context server's protocol (MCP Python SDK) |
-| ![Claude](https://img.shields.io/badge/Claude_Code-1e2a32?style=flat-square&logo=claude&logoColor=white) | The client agents in the measured runs |
+| ![Codex](https://img.shields.io/badge/Codex_(GPT--6.3--Astra)-1e2a32?style=flat-square) | Builder: second design, contract tests, estate 2 and its traps, the Databricks publisher, readers and usage harvester |
+| ![Claude](https://img.shields.io/badge/Claude_Code-1e2a32?style=flat-square&logo=claude&logoColor=white) | Builder: base design, phase 1 implementation, Databricks backend, bundle and App, orchestration and review. Also the agent under test in the measured runs (Claude Sonnet 5.5) |
 | ![Databricks](https://img.shields.io/badge/Databricks-1e2a32?style=flat-square&logo=databricks&logoColor=white) | Statement Execution API, Asset Bundles, Apps, Unity Catalog, Unity Gateway |
 
 ## Contributing · Licence
